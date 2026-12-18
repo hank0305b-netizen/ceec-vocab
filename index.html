@@ -21,6 +21,7 @@
 --serif:"Source Serif 4",Georgia,"Times New Roman",serif;--sans:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 button,input,select{font:inherit;color:inherit}
@@ -66,7 +67,16 @@ h2{font-size:22px;font-weight:900}
 .ring .lab{font-size:14px;opacity:.8;margin-top:4px}
 .hero h1{font-size:clamp(28px,5vw,42px);font-weight:900;line-height:1.1}
 .hero p{margin:8px 0 18px;opacity:.86;max-width:52ch}
-.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px}
+.steps{display:grid;gap:10px;margin-bottom:16px}
+.step{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;background:rgba(255,255,255,.08);border-radius:16px;padding:12px 14px}
+.step.doneS{background:rgba(255,255,255,.04)}.step.doneS .sn2{background:#4fd39a;color:#0b3c44}
+.sn2{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;font:700 17px var(--serif)}
+.stt{font-weight:900;font-size:17px}.stt span{font:700 15px var(--serif);margin-left:8px;color:#ffb39f}
+.sts{font-size:13px;opacity:.8}
+.sbar{height:6px;border-radius:9px;background:rgba(255,255,255,.14);margin-top:6px;overflow:hidden}.sbar i{display:block;height:100%;background:#ff8a6b;width:0}
+.step .btn{min-height:44px;padding:8px 16px;font-size:15px}
+.weakl{color:#fff;text-decoration:none;font-size:15px;padding:10px 4px;opacity:.9}.weakl b{color:#ffb39f;font:700 18px var(--serif)}
+@media(max-width:420px){.step{grid-template-columns:36px minmax(0,1fr)}.step .btn{grid-column:1/-1}}
 .fig{background:rgba(255,255,255,.08);border-radius:14px;padding:12px 14px}
 .fig b{display:block;font:700 30px/1.05 var(--serif)}
 .fig span{font-size:13px;opacity:.85}
@@ -245,12 +255,11 @@ mark{background:light-dark(#ffe08a,#6d5512);color:inherit;border-radius:3px}
    <div>
     <h1 id="heroTitle">今天的單字</h1>
     <p id="heroSub">先複習到期的字，再學新字。答錯的字會在這一輪稍後再出現一次，並收進錯字本。</p>
-    <div class="figs">
-     <div class="fig"><b id="fDue">0</b><span>還要複習</span></div>
-     <div class="fig"><b id="fNew">0</b><span>新字還剩</span></div>
-     <div class="fig hot"><b id="fWeak">0</b><span>錯字本</span></div>
+    <div class="steps">
+     <div class="step" id="st1"><div class="sn2">1</div><div class="sb"><div class="stt">背新字<span id="s1n"></span></div><div class="sts">翻閃卡，自己判斷會不會</div><div class="sbar"><i id="s1bar"></i></div></div><button class="btn pri" id="go1">開始背</button></div>
+     <div class="step" id="st2"><div class="sn2">2</div><div class="sb"><div class="stt">測驗<span id="s2n"></span></div><div class="sts">今天的新字和到期的字，答對才算完成</div><div class="sbar"><i id="s2bar"></i></div></div><button class="btn pri" id="go2">開始測驗</button></div>
     </div>
-    <div class="row"><button class="btn pri" id="startDaily">開始今日學習</button><button class="btn ghost" id="moreNew">再學 10 個新字</button></div>
+    <div class="row"><button class="btn ghost" id="moreNew">再背 10 個新字</button><a class="weakl" href="#book">錯字本 <b id="fWeak">0</b> 個</a></div>
    </div>
   </div></div>
   <div class="band"><div class="wrap grid2">
@@ -262,7 +271,7 @@ mark{background:light-dark(#ffe08a,#6d5512);color:inherit;border-radius:3px}
      <div><label class="t" for="newPer">每天學幾個新字</label><div class="chips" id="newPresets"></div><div class="num" style="margin-top:8px"><button type="button" data-step="newPer" data-d="-1" aria-label="減少">−</button><input id="newPer" type="number" inputmode="numeric" min="0" max="300"><button type="button" data-step="newPer" data-d="1" aria-label="增加">+</button><span class="muted" style="font-size:14px">自己輸入也可以</span></div></div>
      <div><label class="t">每天最多複習幾個</label><div class="chips" id="revPresets"></div></div>
      <div><label class="t">新字順序</label><div class="chips" id="orderChips"></div></div>
-     <div><label class="t">「今日學習」要出哪些題型</label><div class="chips" id="typeChips"></div><p class="note">自訂練習和錯字特訓有各自的題型，不受這裡影響。</p></div>
+     <div><label class="t">「今日測驗」要出哪些題型</label><div class="chips" id="typeChips"></div><p class="note">自訂練習和錯字特訓有各自的題型，不受這裡影響。</p></div>
      <div><label class="t" for="rate">發音速度 <span class="muted" id="rateVal"></span></label><div style="display:flex;gap:10px;align-items:center"><input id="rate" type="range" min="0.6" max="1.2" step="0.05"><button class="btn sm ghost" type="button" data-say="vocabulary" style="flex:none;white-space:nowrap">試聽</button></div></div>
     </div>
    </div>
@@ -287,7 +296,11 @@ mark{background:light-dark(#ffe08a,#6d5512);color:inherit;border-radius:3px}
   <div id="menu">
    <div class="band" style="padding-bottom:10px"><h2>選一種練習</h2><p class="muted" style="margin:6px 0 0">每一題的結果都會記進間隔複習；答錯的字會進錯字本，連續答對 3 次才會移出。</p></div>
    <div class="modes">
-    <div class="mode main"><h3>今日學習</h3><div class="n" id="mDaily">0</div><p>到期複習＋今天的新字，題型依設定輪流出現。</p><div class="act"><button class="btn pri" id="mStartDaily">開始</button></div></div>
+    <div class="mode main"><h3>今日測驗</h3><div class="n" id="mDaily">0</div><p>今天背過的新字＋到期要複習的字。只有選擇、填空、聽寫，答錯會再出現並進錯字本。</p><div class="act"><button class="btn pri" id="mStartDaily">開始</button></div></div>
+    <div class="mode"><h3>背單字（閃卡）</h3><p>翻卡片、自己判斷會不會。只用來熟悉單字，不會改變複習間隔和錯字本；背新字時，字會排進今天的測驗。</p>
+     <div class="act"><select id="cSrc" aria-label="要背哪些字"><option value="new">今天的新字</option><option value="today">今天背過的字</option><option value="weak">錯字本</option><option value="fav">生字本</option><option value="learned">我學過的字</option><option value="1">第 1 級</option><option value="2">第 2 級</option><option value="3">第 3 級</option><option value="4">第 4 級</option><option value="5">第 5 級</option><option value="6">第 6 級</option></select>
+      <div class="num"><button type="button" data-step="cCount" data-d="-5" aria-label="減少">−</button><input id="cCount" type="number" inputmode="numeric" min="1" max="200" value="20" aria-label="張數"><button type="button" data-step="cCount" data-d="5" aria-label="增加">+</button></div></div>
+     <div class="act"><button class="btn pri" id="mStartCards">開始</button></div></div>
     <div class="mode"><h3>錯字特訓</h3><div class="n" id="mWeak">0</div><p>只練錯字本裡的字，以「看意思填單字」和例句填空為主。</p><div class="act"><button class="btn pri" id="mStartWeak">開始</button></div></div>
     <div class="mode"><h3>自訂練習</h3><p>自己決定級別、題數和題型。</p>
      <div class="act">
@@ -333,7 +346,7 @@ const ymd=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getD
 const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);return ymd(new Date(y,m-1,d+n));};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
 const IV=[1,2,4,7,15,30,60,120,240];
-const TYPES=[['flash','閃卡'],['en2zh','英選中'],['zh2en','中選英'],['mean','看意思填單字'],['cloze','例句填空'],['listen','聽音拼字']];
+const TYPES=[['en2zh','英選中'],['zh2en','中選英'],['mean','看意思填單字'],['cloze','例句填空'],['listen','聽音拼字']];
 const TNAME=Object.fromEntries(TYPES);
 const ICON={spk:'<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',star:'<svg viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg>'};
 
@@ -422,10 +435,12 @@ function newLeft(){return Math.max(0,S.newPer-day().nw);}
 function refreshToday(){const t=today(),d=day(),pool=newPool().length,due=dueList().length,pend=Math.min(due,S.revMax),nl=Math.min(newLeft(),pool),weak=Object.values(R).filter(r=>r.wk).length;
  const fin=(d.ws||[]).filter(n=>{const r=R['w'+n];return r&&r.d>t;}).length;const target=fin+pend+nl;const pct=target?fin/target:(fin?1:0);const C=2*Math.PI*52;
  $('ringArc').setAttribute('stroke-dasharray',(pct*C).toFixed(1)+' 400');$('ringArc').style.opacity=pct?1:0;$('ringNum').textContent=Math.round(pct*100)+'%';$('ringLab').textContent='已完成 '+fin+' / '+target+' 個字';
- $('fDue').textContent=pend;$('fNew').textContent=nl;$('fWeak').textContent=weak;
- $('heroTitle').textContent=(pend+nl)?'今天還有 '+(pend+nl)+' 個字要練':(target?'今天的進度完成了':'今天沒有排定的字');
- $('heroSub').textContent=(pend+nl)?'一個字要在今天答對，才算完成；答錯的會留在「還要複習」，練到對為止。':'想多練可以再學 10 個新字，或到「練習」做錯字特訓和自訂測驗。';
- $('startDaily').disabled=!(pend+nl);$('mDaily').textContent=pend+nl;$('mWeak').textContent=weak;$('mFav').textContent=Object.values(R).filter(r=>r.f).length;
+ $('fWeak').textContent=weak;
+ const nT=d.nw+nl;$('s1n').textContent=d.nw+' / '+nT;$('s1bar').style.width=(nT?d.nw/nT*100:0)+'%';$('st1').classList.toggle('doneS',!nl);$('go1').hidden=!nl;
+ const qT=fin+pend;$('s2n').textContent=fin+' / '+qT;$('s2bar').style.width=(qT?fin/qT*100:0)+'%';$('st2').classList.toggle('doneS',!pend&&qT>0);$('go2').hidden=!pend;
+ $('heroTitle').textContent=nl?'第一步：先背 '+nl+' 個新字':pend?'第二步：測驗 '+pend+' 個字':(target?'今天的進度完成了':'今天沒有排定的字');
+ $('heroSub').textContent=nl?'先用閃卡認識新字，背過的字會排進今天的測驗。':pend?'測驗答對的字才算完成；答錯的會在這一輪稍後再考，並收進錯字本。':'想多練可以再背 10 個新字，或到「練習」做錯字特訓和自訂測驗。';
+ $('mDaily').textContent=pend;$('mWeak').textContent=weak;$('mFav').textContent=Object.values(R).filter(r=>r.f).length;
  const mins=Math.max(1,Math.round((pend*0.35+nl*0.9)));
  $('planLine').innerHTML='每天從 <b>'+(S.levels.length?S.levels.map(l=>'第 '+l+' 級').join('、'):'（尚未選級別）')+'</b> 學 <b>'+S.newPer+'</b> 個新字，複習最多 <b>'+(S.revMax>=999?'不限':S.revMax)+'</b> 個。'+(S.levels.length?'這些級別還有 '+pool.toLocaleString()+' 個沒學過的字，照這個速度約 '+Math.ceil(pool/Math.max(1,S.newPer))+' 天學完。':'')+'今天預計約 '+mins+' 分鐘。';
  // streak & days
@@ -446,14 +461,14 @@ function renderSettings(){const left=[0,0,0,0,0,0,0];E.forEach(e=>{const r=R['w'
  pre('newPresets','newPer',[5,10,15,20,30,50],v=>v+' 個');pre('revPresets','revMax',[50,100,200,999],v=>v>=999?'不限':v+' 個');
  $('orderChips').innerHTML=[['alpha','依字母順序'],['rand','隨機']].map(([k,n])=>'<span class="chip"><button type="button" class="'+(S.order===k?'on':'')+'" data-set="order" data-v="'+k+'">'+n+'</button></span>').join('');
  $('typeChips').innerHTML=TYPES.map(([k,n])=>'<label class="chip"><input type="checkbox" data-ty="'+k+'"'+(S.types[k]?' checked':'')+'><span>'+n+'</span></label>').join('');
- $('fTypes').innerHTML=TYPES.filter(t=>t[0]!=='flash').map(([k,n])=>'<label class="chip"><input type="checkbox" data-ft="'+k+'"'+(S.ftypes[k]?' checked':'')+'><span>'+n+'</span></label>').join('');
+ $('fTypes').innerHTML=TYPES.map(([k,n])=>'<label class="chip"><input type="checkbox" data-ft="'+k+'"'+(S.ftypes[k]?' checked':'')+'><span>'+n+'</span></label>').join('');
  $('newPer').value=S.newPer;$('rate').value=S.rate;$('rateVal').textContent=Number(S.rate).toFixed(2)+'x';}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-set]');if(!b)return;const k=b.dataset.set,v=b.dataset.v;S[k]=k==='order'?v:+v;putS();saved();renderSettings();refreshToday();});
 function clampNum(id,v){const el=$(id);const n=Math.max(+el.min||0,Math.min(+el.max||999,Math.round(+v||0)));el.value=n;return n;}
 function onNum(id,v){const n=clampNum(id,v);if(id==='newPer'){S.newPer=n;putS();saved();renderSettings();}refreshToday();}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-step]');if(!b)return;const id=b.dataset.step;onNum(id,(+$(id).value||0)+(+b.dataset.d));});
 $('newPer').addEventListener('change',e=>onNum('newPer',e.target.value));
-$('fCount').addEventListener('change',e=>clampNum('fCount',e.target.value));
+$('fCount').addEventListener('change',e=>clampNum('fCount',e.target.value));$('cCount').addEventListener('change',e=>clampNum('cCount',e.target.value));
 $('lvChips').addEventListener('change',e=>{const l=+e.target.dataset.lv;S.levels=S.levels.filter(x=>x!==l);if(e.target.checked)S.levels.push(l);S.levels.sort();putS();saved();refreshToday();});
 $('typeChips').addEventListener('change',e=>{S.types[e.target.dataset.ty]=e.target.checked?1:0;if(!Object.values(S.types).some(Boolean)){S.types.mean=1;renderSettings();toast('至少要保留一種題型');}putS();saved();});
 $('fTypes').addEventListener('change',e=>{S.ftypes[e.target.dataset.ft]=e.target.checked?1:0;putS();});
@@ -469,37 +484,47 @@ $('upBk').addEventListener('change',async e=>{const f=e.target.files[0];if(f)res
 /* ---------- session ---------- */
 let Q=[],cur=null,sess=null,lastType='';
 function show(menu){$('menu').hidden=!menu;$('study').hidden=menu;}
-function startSession(name,items,opts={}){if(!items.length){toast('目前沒有可以練習的字');return;}Q=items;sess={name,total:items.length,done:0,ok:0,bad:0,wrong:new Map(),types:opts.types||S.types,mode:opts.mode||''};location.hash='#practice';show(false);nextQ();}
-function startDaily(extraNew){const due=dueList().slice(0,S.revMax);const nn=extraNew??Math.min(newLeft(),newPool().length);const nw=newPool().slice(0,nn);
- const rv=shuffle(due.map(r=>({e:byNum.get(r.n),t:'quiz'})));const nl=nw.map(e=>({e,t:'learn'}));const out=[];
- while(rv.length||nl.length){if(nl.length)out.push(nl.shift());if(rv.length)out.push(rv.shift());if(rv.length)out.push(rv.shift());}
- startSession('今日學習',out);}
-$('startDaily').addEventListener('click',()=>startDaily());$('mStartDaily').addEventListener('click',()=>startDaily());
-$('moreNew').addEventListener('click',()=>{const n=Math.min(10,newPool().length);if(!n){toast('選定級別的新字都學過了');return;}startDaily(n);});
-function startWeak(){const w=Object.values(R).filter(r=>r.wk&&byNum.has(r.n)).sort((a,b)=>b.w-a.w);startSession('錯字特訓',shuffle(w.map(r=>({e:byNum.get(r.n),t:'quiz'}))),{types:{mean:1,cloze:1,listen:1,zh2en:1},mode:'weak'});}
-function startFav(){const w=Object.values(R).filter(r=>r.f&&byNum.has(r.n));startSession('生字本練習',shuffle(w.map(r=>({e:byNum.get(r.n),t:'quiz'}))));}
+function startSession(name,items,opts={}){if(!items.length){toast('目前沒有可以練習的字');return;}Q=items;sess={kind:opts.kind||'quiz',learn:!!opts.learn,name,total:items.length,done:0,ok:0,bad:0,again:new Map(),wrong:new Map(),types:opts.types||S.types,mode:opts.mode||''};location.hash='#practice';show(false);nextQ();}
+const QT=()=>Object.fromEntries(TYPES.map(([k])=>[k,S.types[k]?1:0]));
+function startCards(name,entries,learn){startSession(name,entries.map(e=>({e})),{kind:'cards',learn});}
+function startNewCards(n){const nn=n??Math.min(newLeft(),newPool().length);if(!nn){toast('選定級別的新字都背過了');return;}startCards('背新字',newPool().slice(0,nn),true);}
+function startQuizDaily(){const due=dueList().slice(0,S.revMax);startSession('今日測驗',shuffle(due.map(r=>({e:byNum.get(r.n)}))),{types:QT()});}
+$('go1').addEventListener('click',()=>startNewCards());$('go2').addEventListener('click',startQuizDaily);$('mStartDaily').addEventListener('click',startQuizDaily);
+$('moreNew').addEventListener('click',()=>{const n=Math.min(10,newPool().length);if(!n){toast('選定級別的新字都背過了');return;}startNewCards(n);});
+const WEAKT={mean:1,cloze:1,listen:1,zh2en:1};
+function startWeak(){const w=Object.values(R).filter(r=>r.wk&&byNum.has(r.n)).sort((a,b)=>b.w-a.w);startSession('錯字特訓',shuffle(w.map(r=>({e:byNum.get(r.n)}))),{types:WEAKT,mode:'weak'});}
+function startFav(){const w=Object.values(R).filter(r=>r.f&&byNum.has(r.n));startSession('生字本練習',shuffle(w.map(r=>({e:byNum.get(r.n)}))),{types:QT()});}
 $('mStartWeak').addEventListener('click',startWeak);$('mStartFav').addEventListener('click',startFav);
 $('mStartFree').addEventListener('click',()=>{const lv=$('fLevel').value,n=clampNum('fCount',$('fCount').value);let pool=lv==='learned'?Object.values(R).filter(r=>r.seen).map(r=>byNum.get(r.n)).filter(Boolean):E.filter(e=>!lv||e.level===+lv);
  const ty={...S.ftypes};if(!Object.values(ty).some(Boolean)){toast('請至少選一種題型');return;}
- startSession('自訂練習',shuffle(pool.slice()).slice(0,n).map(e=>({e,t:'quiz'})),{types:ty});});
+ startSession('自訂練習',shuffle(pool.slice()).slice(0,n).map(e=>({e})),{types:ty});});
+$('mStartCards').addEventListener('click',()=>{const src=$('cSrc').value,n=clampNum('cCount',$('cCount').value);if(src==='new'){startNewCards(Math.min(n,newPool().length));return;}
+ const t=today(),ws=day().ws||[];let pool;
+ if(src==='today')pool=ws.map(x=>byNum.get(x));else if(src==='weak')pool=Object.values(R).filter(r=>r.wk).map(r=>byNum.get(r.n));else if(src==='fav')pool=Object.values(R).filter(r=>r.f).map(r=>byNum.get(r.n));
+ else if(src==='learned')pool=Object.values(R).filter(r=>r.seen).map(r=>byNum.get(r.n));else pool=E.filter(e=>e.level===+src);
+ startCards('閃卡複習',shuffle(pool.filter(Boolean)).slice(0,n),false);});
 
-function availTypes(e,types){const out=[];const s=parse(e).senses;if(!s.length)return ['flash'];
+function availTypes(e,types){const out=[];if(!parse(e).senses.length)return ['en2zh'];
  for(const [k] of TYPES){if(!types[k])continue;if(k==='cloze'&&!clozeOf(e))continue;if(k==='listen'&&(!canSpeak()||!/^[a-z' -]+$/i.test(mainForm(e))))continue;out.push(k);}
- return out.length?out:['flash'];}
+ return out.length?out:['mean'];}
 function clozeOf(e){if(e._c!==undefined)return e._c;const re=stemRe(e);let res=null;if(re){for(const s of parse(e).senses){for(const x of s.ex){const m=x.en.match(re);if(m&&x.tr){res={s,x,tok:m[0],i:m.index};break;}}if(res)break;}}return e._c=res;}
 function pickType(e,types){let a=availTypes(e,types);const b=a.filter(t=>t!==lastType);if(b.length)a=b;return a[Math.random()*a.length|0];}
 function distract(e,n){const out=[],used=new Set([shortZh(e)]),pool=E.filter(x=>x.level===e.level&&x!==e);for(let i=0;i<60&&out.length<n;i++){const x=pool[Math.random()*pool.length|0];const z=shortZh(x);if(!z||used.has(z)||used.has(mainForm(x)))continue;used.add(z);used.add(mainForm(x));out.push(x);}return out;}
 function progress(){const total=sess.done+Q.length+(cur?1:0);return '<div class="studytop"><button class="btn sm ghost" id="quit">結束</button><div class="prog"><i style="width:'+(total?sess.done/total*100:0).toFixed(1)+'%"></i></div><span class="cnt">'+sess.done+' / '+total+'</span></div>';}
 function nextQ(){cur=Q.shift();if(!cur){finish();return;}
  const e=cur.e;let h;
- if(cur.t==='learn'){h=learnCard(e);}
- else{cur.type=pickType(e,cur.retry?{...sess.types,flash:0,mean:1}:sess.types);lastType=cur.type;h=quizCard(e,cur.type);}
+ if(sess.kind==='cards')h=flashCard(e);
+ else{cur.type=pickType(e,cur.retry?{...sess.types,mean:1}:sess.types);lastType=cur.type;h=quizCard(e,cur.type);}
  $('study').innerHTML=progress()+'<div class="qcard" id="qc">'+h+'</div>';
  bindQ();window.scrollTo({top:0});}
-function learnCard(e){const f=mainForm(e);return '<span class="qtype new">新字</span><div class="hw">'+esc(e.word)+spkBtn(f)+'</div><div class="muted" style="margin-top:6px">第 '+e.level+' 級</div><div class="detail">'+senseHTML(e)+'</div><div class="next"><button class="btn ghost" data-fav="'+e.number+'">'+(R['w'+e.number]?.f?'已在生字本':'加入生字本')+'</button><button class="btn pri" id="gotIt">記住了，等一下考我</button></div>';}
-function quizCard(e,t){const s=parse(e).senses,f=mainForm(e);const tag='<span class="qtype'+(cur.retry?' retry':'')+'">'+(cur.retry?'再練一次・':'')+TNAME[t]+'</span>';
+const favBtn=e=>'<button class="btn ghost" type="button" data-fav="'+e.number+'">'+(R['w'+e.number]?.f?'已在生字本':'加入生字本')+'</button>';
+function flashCard(e){const f=mainForm(e),again=sess.again.get(e.number);
+ return '<span class="qtype'+(sess.learn&&!R['w'+e.number]?.seen?' new':'')+'">'+(sess.learn&&!R['w'+e.number]?.seen?'新字':again?'再看一次':'閃卡')+'</span><div class="hw">'+esc(e.word)+spkBtn(f)+'</div><div class="muted" style="margin-top:6px">第 '+e.level+' 級</div>'+
+ '<div class="next" id="flipRow" style="justify-content:stretch"><button class="btn pri" id="flip" style="flex:1">翻面看意思</button></div>'+
+ '<div class="grade" id="grade" hidden><button class="btn b1" data-g="0">不會<small>等一下再看</small></button><button class="btn b2" data-g="1">模糊<small>這輪最後再看</small></button><button class="btn b3" data-g="2">記得<small>下一張</small></button></div>'+
+ '<div id="back" hidden><div class="detail">'+senseHTML(e)+'</div><div class="next" style="justify-content:flex-start">'+favBtn(e)+'</div></div>';}
+function quizCard(e,t){const s=parse(e).senses,f=mainForm(e);const tag='<span class="qtype'+(cur.retry?' retry':'')+'">'+(cur.retry?'再考一次・':'')+TNAME[t]+'</span>';
  const sense=s[Math.random()*Math.min(s.length,3)|0]||s[0];
- if(t==='flash')return tag+'<div class="hw">'+esc(e.word)+spkBtn(f)+'</div><div id="back" hidden><div class="detail">'+senseHTML(e)+'</div></div><div class="next" id="flipRow"><button class="btn pri" id="flip">看答案</button></div><div class="grade" id="grade" hidden><button class="btn b1" data-g="0">不會<small>再練</small></button><button class="btn b2" data-g="1">模糊<small>明天</small></button><button class="btn b3" data-g="2">記得<small>拉長間隔</small></button></div>';
  if(t==='en2zh'){const ops=shuffle([e,...distract(e,3)]);cur.right=e.number;return tag+'<div class="hw">'+esc(e.word)+spkBtn(f)+'</div><div class="opts">'+ops.map(x=>'<button class="opt" data-o="'+x.number+'">'+esc(shortZh(x))+'</button>').join('')+'</div>';}
  if(t==='zh2en'){const ops=shuffle([e,...distract(e,3)]);cur.right=e.number;return tag+'<div>'+(sense.pos?'<span class="pos">'+esc(sense.pos)+'</span>':'')+'</div><div class="zhbig">'+esc(maskDef(e,sense.zh))+'</div><div class="opts">'+ops.map(x=>'<button class="opt en" data-o="'+x.number+'">'+esc(x.word)+'</button>').join('')+'</div>';}
  if(t==='mean'){cur.accept=forms(e);cur.show=f;cur.hintN=1;return tag+'<div>'+(sense.pos?'<span class="pos">'+esc(sense.pos)+'</span>':'')+'</div><div class="zhbig">'+esc(maskDef(e,sense.zh))+'</div><p class="defq">'+esc(maskDef(e,sense.def))+'</p><div class="hint" id="hint">'+hintStr(f,1)+'</div>'+ansBox();}
@@ -507,44 +532,55 @@ function quizCard(e,t){const s=parse(e).senses,f=mainForm(e);const tag='<span cl
  if(t==='listen'){cur.accept=forms(e);cur.show=f;cur.hintN=0;setTimeout(()=>speak(f),250);return tag+'<div class="hw"><button class="btn pri" type="button" data-say="'+esc(f)+'">'+ICON.spk+' 再聽一次</button></div><div class="hint" id="hint">'+hintStr(f,0)+'</div>'+ansBox();}}
 function hintStr(w,n){return esc([...w].map((ch,i)=>/[a-z]/i.test(ch)?(i<n?ch:'_'):ch).join(''));}
 const ansBox=()=>'<form class="ans" id="ansF" autocomplete="off"><input id="ansI" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="輸入英文單字" aria-label="答案"><button class="btn pri" type="submit">送出</button></form><div class="tools"><button class="btn sm ghost" type="button" id="hintB">提示一個字母</button><button class="btn sm ghost" type="button" id="giveup">不會</button></div>';
-function bindQ(){const qc=$('qc');$('quit').onclick=()=>{if(sess.done&&!confirmQuit())return;finish();};
+function markSeen(e){const r=rec(e.number,true);if(r.seen)return;r.seen=today();r.b=0;r.d=today();day().nw++;addWs(r.n);putRec(r);putST();}
+function flip(){if(!$('back')||!$('back').hidden)return;$('back').hidden=false;$('flipRow').hidden=true;$('grade').hidden=false;if(sess.learn)markSeen(cur.e);}
+function cardGrade(g){const it=cur;if(sess.learn)markSeen(it.e);
+ if(g===0){sess.again.set(it.e.number,(sess.again.get(it.e.number)||0)+1);Q.splice(Math.min(3,Q.length),0,it);}
+ else if(g===1){sess.again.set(it.e.number,sess.again.get(it.e.number)||0);Q.push(it);}
+ else sess.done++;
+ nextQ();}
+function bindQ(){const qc=$('qc');$('quit').onclick=()=>finish();
  qc.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{b.textContent=toggleFav(+b.dataset.fav)?'已在生字本':'加入生字本';});
- if($('gotIt'))$('gotIt').onclick=()=>{const r=rec(cur.e.number,true);if(!r.seen){r.seen=today();r.b=0;r.d=today();day().nw++;addWs(r.n);putST();putRec(r);}sess.done++;Q.splice(Math.min(3,Q.length),0,{e:cur.e,t:'quiz',fresh:1});nextQ();};
- if($('flip'))$('flip').onclick=()=>{$('back').hidden=false;$('flipRow').hidden=true;$('grade').hidden=false;};
- qc.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=+b.dataset.g;grade(g===2?true:g===1?'soft':false);if(g===0)requeue();sess.done++;nextQ();});
+ if($('flip'))$('flip').onclick=flip;
+ qc.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>cardGrade(+b.dataset.g));
  qc.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const ok=+b.dataset.o===cur.right;qc.querySelectorAll('.opt').forEach(o=>{o.disabled=true;if(+o.dataset.o===cur.right)o.classList.add('ok');});if(!ok)b.classList.add('bad');answered(ok,null);});
  const F=$('ansF');if(F){const I=$('ansI');setTimeout(()=>I.focus(),60);
   F.onsubmit=ev=>{ev.preventDefault();const v=norm(I.value);if(!v){I.focus();return;}const ok=cur.accept.map(norm).includes(v);I.disabled=true;F.querySelector('button').disabled=true;answered(ok,I.value);};
   $('hintB').onclick=()=>{cur.hintN=Math.min(cur.show.length,cur.hintN+1);cur.hinted=1;$('hint').innerHTML=hintStr(cur.show,cur.hintN);I.focus();};
   $('giveup').onclick=()=>{I.disabled=true;answered(false,'');};}}
-function confirmQuit(){return true;}
-function requeue(){const e=cur.e;Q.splice(Math.min(3,Q.length),0,{e,t:'quiz',retry:1});}
+function requeue(){Q.splice(Math.min(3,Q.length),0,{e:cur.e,retry:1});}
 function grade(ok){const e=cur.e,r=rec(e.number,true),t=today(),d=day();if(!r.seen||(r.d&&r.d<=t))addWs(e.number);
  if(!r.seen)r.seen=t;
  d.n++;if(ok===true)d.c++;
  if(ok===true){r.r++;r.k++;if(cur.retry){r.b=Math.max(1,r.b);r.d=addDays(t,1);}else{r.b=Math.min(IV.length,r.b+1);r.d=addDays(t,IV[r.b-1]);}if(r.wk&&r.k>=3){r.wk=0;toast('「'+e.word+'」連續答對 3 次，移出錯字本');}}
  else if(ok==='soft'){r.k=0;r.b=Math.max(1,r.b);r.d=addDays(t,1);}
  else{r.w++;r.k=0;r.b=0;r.d=t;r.wk=1;sess.wrong.set(e.number,(sess.wrong.get(e.number)||0)+1);}
- if(ok===true)sess.ok++;else if(ok===false)sess.bad++;
+ if(ok===true)sess.ok++;else sess.bad++;
  putRec(r);putST();}
 function answered(ok,typed){const e=cur.e;if(ok&&cur.hinted&&cur.hintN>Math.ceil(cur.show.length/2))ok='soft';grade(ok);if(ok!==true)requeue();
  const qc=$('qc');const tool=qc.querySelector('.tools');if(tool)tool.remove();
  const blank=qc.querySelector('.blank');if(blank)blank.style.color='var(--acc)';
  const fb=document.createElement('div');fb.className='fb '+(ok===true?'ok':'bad');
- fb.innerHTML='<div class="st">'+(ok===true?'答對了':ok==='soft'?'答對了，但用了不少提示':'答錯了，這個字等一下會再出現')+'</div>'+(typed!==null&&ok!==true&&typed?'<div class="you">你的答案：<s>'+esc(typed)+'</s>　正確：<b>'+esc(cur.show)+'</b></div>':typed===''?'<div class="you">正確答案：<b>'+esc(cur.show)+'</b></div>':'')+
+ fb.innerHTML='<div class="st">'+(ok===true?'答對了':ok==='soft'?'答對了，但用了不少提示，這個字等一下再考一次':'答錯了，這個字等一下會再考')+'</div>'+(typed!==null&&ok!==true&&typed?'<div class="you">你的答案：<s>'+esc(typed)+'</s>　正確：<b>'+esc(cur.show)+'</b></div>':typed===''?'<div class="you">正確答案：<b>'+esc(cur.show)+'</b></div>':'')+
   '<div class="hw" style="font-size:30px;margin-top:10px">'+esc(e.word)+spkBtn(mainForm(e))+'</div><div class="detail">'+senseHTML(e)+'</div>'+
-  '<div class="next"><button class="btn ghost" data-fav="'+e.number+'">'+(R['w'+e.number]?.f?'已在生字本':'加入生字本')+'</button><button class="btn pri" id="nextB">下一題</button></div>';
+  '<div class="next">'+favBtn(e)+'<button class="btn pri" id="nextB">下一題</button></div>';
  qc.appendChild(fb);fb.querySelector('[data-fav]').onclick=ev=>{ev.target.textContent=toggleFav(e.number)?'已在生字本':'加入生字本';};
  const nb=$('nextB');nb.onclick=()=>{sess.done++;nextQ();};setTimeout(()=>nb.focus({preventScroll:true}),50);
  if(ok===true)speak(mainForm(e));fb.scrollIntoView({behavior:'smooth',block:'nearest'});}
-function finish(){const s=sess;cur=null;Q=[];if(!s){show(true);return;}
- const wl=[...s.wrong.keys()].map(n=>byNum.get(n)).filter(Boolean);const tot=s.ok+s.bad;
- $('study').innerHTML='<div class="qcard done"><span class="qtype">'+esc(s.name)+'・完成</span><div class="big">'+(tot?Math.round(s.ok/tot*100):0)+'%</div><p class="muted">答對 '+s.ok+' 題、答錯 '+s.bad+' 題'+(s.done?'，共完成 '+s.done+' 步':'')+'</p>'+(wl.length?'<h3 style="margin-top:18px">這次錯的字（已收進錯字本）</h3><div class="wl">'+wl.map(e=>'<span>'+esc(e.word)+'</span>').join('')+'</div>':'<p>這一輪沒有錯字。</p>')+
-  '<div class="next" style="justify-content:center">'+(wl.length?'<button class="btn pri" id="againW">馬上再練錯的字</button>':'')+'<button class="btn ghost" id="backM">回練習選單</button><button class="btn ghost" id="backT">回今日</button></div></div>';
- sess=null;refresh();
- if($('againW'))$('againW').onclick=()=>startSession('錯字再練',shuffle(wl.map(e=>({e,t:'quiz',retry:1}))),{types:{mean:1,cloze:1,listen:1,zh2en:1},mode:'weak'});
+function finish(){const s=sess;cur=null;Q=[];if(!s){show(true);return;}sess=null;refresh();
+ const back='<button class="btn ghost" id="backM">回練習選單</button><button class="btn ghost" id="backT">回今日</button>';
+ if(s.kind==='cards'){const hard=[...s.again.entries()].filter(([,c])=>c>0).map(([n])=>byNum.get(n)).filter(Boolean);const due=Math.min(dueList().length,S.revMax);
+  $('study').innerHTML='<div class="qcard done"><span class="qtype">'+esc(s.name)+'・完成</span><div class="big">'+s.done+'</div><p class="muted">張卡片背完了'+(s.learn?'，這些字已經排進今天的測驗':'')+'</p>'+(hard.length?'<h3 style="margin-top:18px">按過「不會」的字</h3><div class="wl">'+hard.map(e=>'<span>'+esc(e.word)+'</span>').join('')+'</div>':'')+
+   '<div class="next" style="justify-content:center">'+(due?'<button class="btn pri" id="toQuiz">接著測驗（'+due+' 個字）</button>':'')+back+'</div></div>';
+  if($('toQuiz'))$('toQuiz').onclick=startQuizDaily;}
+ else{const wl=[...s.wrong.keys()].map(n=>byNum.get(n)).filter(Boolean);const tot=s.ok+s.bad;
+  $('study').innerHTML='<div class="qcard done"><span class="qtype">'+esc(s.name)+'・完成</span><div class="big">'+(tot?Math.round(s.ok/tot*100):0)+'%</div><p class="muted">答對 '+s.ok+' 題、答錯 '+s.bad+' 題</p>'+(wl.length?'<h3 style="margin-top:18px">這次錯的字（已收進錯字本）</h3><div class="wl">'+wl.map(e=>'<span>'+esc(e.word)+'</span>').join('')+'</div>':(tot?'<p>這一輪沒有錯字。</p>':''))+
+   '<div class="next" style="justify-content:center">'+(wl.length?'<button class="btn pri" id="againW">馬上再考錯的字</button>':'')+back+'</div></div>';
+  if($('againW'))$('againW').onclick=()=>startSession('錯字再考',shuffle(wl.map(e=>({e,retry:1}))),{types:WEAKT,mode:'weak'});}
  $('backM').onclick=()=>show(true);$('backT').onclick=()=>{show(true);location.hash='#today';};}
-document.addEventListener('keydown',ev=>{if(ev.key!=='Enter'||!$('nextB')||document.activeElement?.tagName==='INPUT')return;if(document.activeElement!==$('nextB')){ev.preventDefault();$('nextB').click();}});
+document.addEventListener('keydown',ev=>{if(!sess||document.activeElement?.tagName==='INPUT')return;
+ if(sess.kind==='cards'){if(ev.key===' '||ev.key==='Enter'){if($('back')&&$('back').hidden){ev.preventDefault();flip();}}else if(['1','2','3'].includes(ev.key)&&$('grade')&&!$('grade').hidden){cardGrade(+ev.key-1);}return;}
+ if(ev.key==='Enter'&&$('nextB')&&document.activeElement!==$('nextB')){ev.preventDefault();$('nextB').click();}});
 
 /* ---------- dictionary ---------- */
 let filtered=[],page=0,query='';const size=30;let index=null;
