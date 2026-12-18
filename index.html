@@ -103,7 +103,10 @@ h2{font-size:22px;font-weight:900}
 .dlab{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:5px;font-size:11px;color:var(--mute);text-align:center;margin-top:4px}
 .streak{font:700 34px/1 var(--serif);color:var(--acc)}
 /* settings */
-.set{display:grid;gap:20px}.sethead{display:flex;align-items:center;gap:10px;margin-bottom:6px}.sethead h3{margin:0}.saved{font-size:13px;font-weight:700;color:var(--ok);opacity:0;transition:opacity .2s}.saved.on{opacity:1}.plan{margin:0 0 18px;padding:12px 14px;border-radius:14px;background:var(--soft);font-size:15px;line-height:1.55}.plan b{color:var(--acc)}.chip button{min-height:40px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--line);font-size:14px;font-weight:500;background:var(--card)}.chip button.on{background:light-dark(#0d5560,#2c8f86);border-color:transparent;color:#fff}.chip span small{opacity:.75;margin-left:4px;font-size:12px}
+.set{display:grid;gap:20px}.savebar{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));margin:20px -20px -20px;padding:12px 20px;background:var(--card);border-top:1px solid var(--line);border-radius:0 0 20px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;z-index:3}
+.savebar span{margin-right:auto;font-size:14px;color:var(--mute)}.savebar.dirty{background:var(--acc-soft)}.savebar.dirty span{color:var(--acc);font-weight:700}
+@media(min-width:860px){.savebar{bottom:0}}
+.sethead{display:flex;align-items:center;gap:10px;margin-bottom:6px}.sethead h3{margin:0}.saved{font-size:13px;font-weight:700;color:var(--ok);opacity:0;transition:opacity .2s}.saved.on{opacity:1}.plan{margin:0 0 18px;padding:12px 14px;border-radius:14px;background:var(--soft);font-size:15px;line-height:1.55}.plan b{color:var(--acc)}.chip button{min-height:40px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--line);font-size:14px;font-weight:500;background:var(--card)}.chip button.on{background:light-dark(#0d5560,#2c8f86);border-color:transparent;color:#fff}.chip span small{opacity:.75;margin-left:4px;font-size:12px}
 .set label.t{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{position:relative}
@@ -264,7 +267,7 @@ mark{background:light-dark(#ffe08a,#6d5512);color:inherit;border-radius:3px}
   </div></div>
   <div class="band"><div class="wrap grid2">
    <div class="panel" id="settings">
-    <div class="sethead"><h3>學習設定</h3><span class="saved" id="saved">已儲存</span></div>
+    <div class="sethead"><h3>學習設定</h3></div>
     <p class="plan" id="planLine"></p>
     <div class="set">
      <div><label class="t">新字從哪些級別抽</label><div class="chips" id="lvChips"></div></div>
@@ -272,8 +275,9 @@ mark{background:light-dark(#ffe08a,#6d5512);color:inherit;border-radius:3px}
      <div><label class="t">每天最多複習幾個</label><div class="chips" id="revPresets"></div></div>
      <div><label class="t">新字順序</label><div class="chips" id="orderChips"></div></div>
      <div><label class="t">「今日測驗」要出哪些題型</label><div class="chips" id="typeChips"></div><p class="note">自訂練習和錯字特訓有各自的題型，不受這裡影響。</p></div>
-     <div><label class="t" for="rate">發音速度 <span class="muted" id="rateVal"></span></label><div style="display:flex;gap:10px;align-items:center"><input id="rate" type="range" min="0.6" max="1.2" step="0.05"><button class="btn sm ghost" type="button" data-say="vocabulary" style="flex:none;white-space:nowrap">試聽</button></div></div>
+     <div><label class="t" for="rate">發音速度 <span class="muted" id="rateVal"></span></label><div style="display:flex;gap:10px;align-items:center"><input id="rate" type="range" min="0.6" max="1.2" step="0.05"><button class="btn sm ghost" type="button" id="rateTry" style="flex:none;white-space:nowrap">試聽</button></div></div>
     </div>
+    <div class="savebar" id="saveBar"><span id="dirtyMsg">設定已儲存</span><button class="btn sm ghost" type="button" id="setCancel">取消變更</button><button class="btn sm pri" type="button" id="setSave">儲存設定</button></div>
    </div>
    <div class="panel">
     <h3>連續學習</h3>
@@ -386,6 +390,7 @@ function maskDef(e,txt){const re=stemRe(e);return re?txt.replace(new RegExp(re.s
 let db=null,base=null,ttsCap=null;const pend=new Map();let flushing=false;
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({R,S,ST}));}catch(_){}}
 let lsT=0;function saveLocalSoon(){clearTimeout(lsT);lsT=setTimeout(saveLocal,300);}
+addEventListener('pagehide',saveLocal);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveLocal();});
 function put(key,val){val.k=key;val.t=Date.now();saveLocalSoon();if(db){pend.set(key,val);flush();}}
 async function flush(){if(flushing||!db)return;flushing=true;try{while(pend.size){const [k,v]=pend.entries().next().value;pend.delete(k);try{await db.doc(base+'/'+k).set(JSON.parse(JSON.stringify(v)));}catch(err){setSync('err');}}}finally{flushing=false;}}
 function rec(n,create){let r=R['w'+n];if(!r&&create){r=R['w'+n]={n,b:0,d:'',w:0,r:0,k:0,wk:0,f:0,seen:''};}return r;}
@@ -413,8 +418,8 @@ async function initCloud(){const c=window.claude;if(!c||!c.use)return;
 let voice=null;function pickVoice(){try{const vs=speechSynthesis.getVoices();voice=vs.find(v=>/^en[-_]US/i.test(v.lang)&&/google|samantha|natural/i.test(v.name))||vs.find(v=>/^en[-_]US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null;}catch(_){}}
 try{if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}}catch(_){}
 const canSpeak=()=>!!voice||!!ttsCap;
-function speak(t){t=String(t||'').replace(/\s*\(\d\)/g,'').split('/')[0];if(voice){try{const u=new SpeechSynthesisUtterance(t);u.voice=voice;u.lang=voice.lang;u.rate=S.rate;speechSynthesis.cancel();speechSynthesis.speak(u);return;}catch(_){}}
- if(ttsCap)ttsCap.speak(t,{language:'en',rate:Math.max(.7,S.rate)}).catch(()=>{});else toast('這個瀏覽器沒有英文語音');}
+function speak(t,rate){rate=rate||S.rate;t=String(t||'').replace(/\s*\(\d\)/g,'').split('/')[0];if(voice){try{const u=new SpeechSynthesisUtterance(t);u.voice=voice;u.lang=voice.lang;u.rate=rate;speechSynthesis.cancel();speechSynthesis.speak(u);return;}catch(_){}}
+ if(ttsCap)ttsCap.speak(t,{language:'en',rate:Math.max(.7,rate)}).catch(()=>{});else toast('這個瀏覽器沒有英文語音');}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-say]');if(b){ev.preventDefault();ev.stopPropagation();speak(b.dataset.say);}},true);
 
 /* ---------- ui helpers ---------- */
@@ -441,8 +446,7 @@ function refreshToday(){const t=today(),d=day(),pool=newPool().length,due=dueLis
  $('heroTitle').textContent=nl?'第一步：先背 '+nl+' 個新字':pend?'第二步：測驗 '+pend+' 個字':(target?'今天的進度完成了':'今天沒有排定的字');
  $('heroSub').textContent=nl?'先用閃卡認識新字，背過的字會排進今天的測驗。':pend?'測驗答對的字才算完成；答錯的會在這一輪稍後再考，並收進錯字本。':'想多練可以再背 10 個新字，或到「練習」做錯字特訓和自訂測驗。';
  $('mDaily').textContent=pend;$('mWeak').textContent=weak;$('mFav').textContent=Object.values(R).filter(r=>r.f).length;
- const mins=Math.max(1,Math.round((pend*0.35+nl*0.9)));
- $('planLine').innerHTML='每天從 <b>'+(S.levels.length?S.levels.map(l=>'第 '+l+' 級').join('、'):'（尚未選級別）')+'</b> 學 <b>'+S.newPer+'</b> 個新字，複習最多 <b>'+(S.revMax>=999?'不限':S.revMax)+'</b> 個。'+(S.levels.length?'這些級別還有 '+pool.toLocaleString()+' 個沒學過的字，照這個速度約 '+Math.ceil(pool/Math.max(1,S.newPer))+' 天學完。':'')+'今天預計約 '+mins+' 分鐘。';
+
  // streak & days
  let st=0,k=today();if(!(ST.days[k]&&ST.days[k].n))k=addDays(k,-1);while(ST.days[k]&&ST.days[k].n){st++;k=addDays(k,-1);}
  $('streak').textContent=st;
@@ -454,29 +458,40 @@ function refreshToday(){const t=today(),d=day(),pool=newPool().length,due=dueLis
  const tot=[0,0,0,0,0,0,0],ms=[0,0,0,0,0,0,0],ln=[0,0,0,0,0,0,0];E.forEach(e=>tot[e.level]++);
  Object.values(R).forEach(r=>{const e=byNum.get(r.n);if(!e||!r.seen)return;if(r.b>=5&&!r.wk)ms[e.level]++;else ln[e.level]++;});
  $('lvBars').innerHTML=[1,2,3,4,5,6].map(l=>'<div class="lvrow"><b>第 '+l+' 級</b><div class="bar"><i class="m" style="width:'+(ms[l]/tot[l]*100).toFixed(2)+'%"></i><i class="l" style="width:'+(ln[l]/tot[l]*100).toFixed(2)+'%"></i></div><span class="muted">'+(ms[l]+ln[l])+' / '+tot[l]+'</span></div>').join('');}
-let svT=0;function saved(){const el=$('saved');el.classList.add('on');clearTimeout(svT);svT=setTimeout(()=>el.classList.remove('on'),1400);}
-function renderSettings(){const left=[0,0,0,0,0,0,0];E.forEach(e=>{const r=R['w'+e.number];if(!(r&&r.seen))left[e.level]++;});
- $('lvChips').innerHTML=[1,2,3,4,5,6].map(l=>'<label class="chip"><input type="checkbox" data-lv="'+l+'"'+(S.levels.includes(l)?' checked':'')+'><span>第 '+l+' 級<small>剩 '+left[l].toLocaleString()+'</small></span></label>').join('');
- const pre=(id,key,vals,lab)=>$(id).innerHTML=vals.map(v=>'<span class="chip"><button type="button" class="'+(S[key]===v?'on':'')+'" data-set="'+key+'" data-v="'+v+'">'+lab(v)+'</button></span>').join('');
+const SK=['levels','newPer','revMax','order','types','rate'];let D=null;
+const pickS=()=>JSON.parse(JSON.stringify(Object.fromEntries(SK.map(k=>[k,S[k]]))));
+function draftFrom(){D=pickS();}
+const dirty=()=>!!D&&JSON.stringify(D)!==JSON.stringify(pickS());
+function renderPlan(){const pool=E.filter(e=>D.levels.includes(e.level)&&!(R['w'+e.number]&&R['w'+e.number].seen)).length;const due=Math.min(dueList().length,D.revMax);const nl=Math.min(Math.max(0,D.newPer-day().nw),pool);const mins=Math.max(1,Math.round(due*0.35+nl*0.9));
+ $('planLine').innerHTML='每天從 <b>'+(D.levels.length?D.levels.map(l=>'第 '+l+' 級').join('、'):'（尚未選級別）')+'</b> 學 <b>'+D.newPer+'</b> 個新字，複習最多 <b>'+(D.revMax>=999?'不限':D.revMax)+'</b> 個。'+(D.levels.length?'這些級別還有 '+pool.toLocaleString()+' 個沒學過的字，照這個速度約 '+Math.ceil(pool/Math.max(1,D.newPer))+' 天學完。':'')+'今天預計約 '+mins+' 分鐘。';
+ const d=dirty();$('saveBar').classList.toggle('dirty',d);$('dirtyMsg').textContent=d?'有變更還沒儲存':'設定已儲存';$('setSave').disabled=!d;$('setCancel').hidden=!d;}
+function renderSettings(){if(!D||!dirty())draftFrom();const left=[0,0,0,0,0,0,0];E.forEach(e=>{const r=R['w'+e.number];if(!(r&&r.seen))left[e.level]++;});
+ $('lvChips').innerHTML=[1,2,3,4,5,6].map(l=>'<label class="chip"><input type="checkbox" data-lv="'+l+'"'+(D.levels.includes(l)?' checked':'')+'><span>第 '+l+' 級<small>剩 '+left[l].toLocaleString()+'</small></span></label>').join('');
+ const pre=(id,key,vals,lab)=>$(id).innerHTML=vals.map(v=>'<span class="chip"><button type="button" class="'+(D[key]===v?'on':'')+'" data-set="'+key+'" data-v="'+v+'">'+lab(v)+'</button></span>').join('');
  pre('newPresets','newPer',[5,10,15,20,30,50],v=>v+' 個');pre('revPresets','revMax',[50,100,200,999],v=>v>=999?'不限':v+' 個');
- $('orderChips').innerHTML=[['alpha','依字母順序'],['rand','隨機']].map(([k,n])=>'<span class="chip"><button type="button" class="'+(S.order===k?'on':'')+'" data-set="order" data-v="'+k+'">'+n+'</button></span>').join('');
- $('typeChips').innerHTML=TYPES.map(([k,n])=>'<label class="chip"><input type="checkbox" data-ty="'+k+'"'+(S.types[k]?' checked':'')+'><span>'+n+'</span></label>').join('');
+ $('orderChips').innerHTML=[['alpha','依字母順序'],['rand','隨機']].map(([k,n])=>'<span class="chip"><button type="button" class="'+(D.order===k?'on':'')+'" data-set="order" data-v="'+k+'">'+n+'</button></span>').join('');
+ $('typeChips').innerHTML=TYPES.map(([k,n])=>'<label class="chip"><input type="checkbox" data-ty="'+k+'"'+(D.types[k]?' checked':'')+'><span>'+n+'</span></label>').join('');
  $('fTypes').innerHTML=TYPES.map(([k,n])=>'<label class="chip"><input type="checkbox" data-ft="'+k+'"'+(S.ftypes[k]?' checked':'')+'><span>'+n+'</span></label>').join('');
- $('newPer').value=S.newPer;$('rate').value=S.rate;$('rateVal').textContent=Number(S.rate).toFixed(2)+'x';}
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-set]');if(!b)return;const k=b.dataset.set,v=b.dataset.v;S[k]=k==='order'?v:+v;putS();saved();renderSettings();refreshToday();});
+ $('newPer').value=D.newPer;$('rate').value=D.rate;$('rateVal').textContent=Number(D.rate).toFixed(2)+'x';renderPlan();}
+function changed(){renderSettings();}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-set]');if(!b)return;const k=b.dataset.set,v=b.dataset.v;D[k]=k==='order'?v:+v;if(k==='newPer')$('newPer').value=D.newPer;changed();});
+$('setSave').addEventListener('click',()=>{if(!D.levels.length){toast('請至少選一個級別');return;}if(!Object.values(D.types).some(Boolean)){toast('至少要保留一種題型');return;}Object.assign(S,JSON.parse(JSON.stringify(D)));putS();saveLocal();renderSettings();refreshToday();toast('設定已儲存');});
+$('setCancel').addEventListener('click',()=>{draftFrom();renderSettings();toast('已取消變更');});
+$('rateTry').addEventListener('click',()=>speak('vocabulary',D.rate));
+addEventListener('hashchange',()=>{if(dirty()&&location.hash!=='#today')toast('學習設定有變更還沒儲存');});
 function clampNum(id,v){const el=$(id);const n=Math.max(+el.min||0,Math.min(+el.max||999,Math.round(+v||0)));el.value=n;return n;}
-function onNum(id,v){const n=clampNum(id,v);if(id==='newPer'){S.newPer=n;putS();saved();renderSettings();}refreshToday();}
+function onNum(id,v){const n=clampNum(id,v);if(id==='newPer'){D.newPer=n;changed();}}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-step]');if(!b)return;const id=b.dataset.step;onNum(id,(+$(id).value||0)+(+b.dataset.d));});
 $('newPer').addEventListener('change',e=>onNum('newPer',e.target.value));
 $('fCount').addEventListener('change',e=>clampNum('fCount',e.target.value));$('cCount').addEventListener('change',e=>clampNum('cCount',e.target.value));
-$('lvChips').addEventListener('change',e=>{const l=+e.target.dataset.lv;S.levels=S.levels.filter(x=>x!==l);if(e.target.checked)S.levels.push(l);S.levels.sort();putS();saved();refreshToday();});
-$('typeChips').addEventListener('change',e=>{S.types[e.target.dataset.ty]=e.target.checked?1:0;if(!Object.values(S.types).some(Boolean)){S.types.mean=1;renderSettings();toast('至少要保留一種題型');}putS();saved();});
+$('lvChips').addEventListener('change',e=>{const l=+e.target.dataset.lv;D.levels=D.levels.filter(x=>x!==l);if(e.target.checked)D.levels.push(l);D.levels.sort();changed();});
+$('typeChips').addEventListener('change',e=>{D.types[e.target.dataset.ty]=e.target.checked?1:0;changed();});
 $('fTypes').addEventListener('change',e=>{S.ftypes[e.target.dataset.ft]=e.target.checked?1:0;putS();});
-$('rate').addEventListener('input',e=>{S.rate=+e.target.value;$('rateVal').textContent=S.rate.toFixed(2)+'x';});
-$('rate').addEventListener('change',()=>{putS();saved();speak('vocabulary');});
+$('rate').addEventListener('input',e=>{D.rate=+e.target.value;$('rateVal').textContent=D.rate.toFixed(2)+'x';renderPlan();});
+$('rate').addEventListener('change',()=>speak('vocabulary',D.rate));
 $('copyBk').addEventListener('click',async()=>{const txt=JSON.stringify({v:1,R,S,ST});try{await navigator.clipboard.writeText(txt);toast('已複製備份碼，貼到記事本保存即可');}catch(_){$('restoreBox').hidden=false;$('restoreTxt').value=txt;$('restoreTxt').select();toast('無法自動複製，請手動複製下方文字');}});
 $('showRestore').addEventListener('click',()=>{$('restoreBox').hidden=!$('restoreBox').hidden;$('restoreTxt').value='';});
-function restoreFrom(txt){try{const j=JSON.parse(txt);if(!j||!j.R)throw 0;R=j.R;Object.assign(S,j.S||{});ST=j.ST||{days:{}};Object.values(R).forEach(r=>put('w'+r.n,r));putS();putST();saveLocal();renderSettings();refresh();$('restoreBox').hidden=true;toast('進度已還原');}catch(_){toast('備份內容格式不對');}}
+function restoreFrom(txt){try{const j=JSON.parse(txt);if(!j||!j.R)throw 0;R=j.R;Object.assign(S,j.S||{});ST=j.ST||{days:{}};Object.values(R).forEach(r=>put('w'+r.n,r));putS();putST();saveLocal();draftFrom();renderSettings();refresh();$('restoreBox').hidden=true;toast('進度已還原');}catch(_){toast('備份內容格式不對');}}
 $('doRestore').addEventListener('click',()=>restoreFrom($('restoreTxt').value));
 $('dlBk').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,R,S,ST})],{type:'application/json'}));a.download='ceec-progress-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});
 $('upBk').addEventListener('change',async e=>{const f=e.target.files[0];if(f)restoreFrom(await f.text());e.target.value='';});
