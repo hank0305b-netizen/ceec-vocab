@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聲波速通</title>
+<meta name="claude:search" content="高中選修物理「聲波」單元的互動式速通講義與題庫，以繁體中文撰寫。可以調整頻率觀看縱波疏密、聽聲音，操作弦與開管閉管的駐波、拍頻與都卜勒效應模擬，再用隨機出題的選擇題練習並看解析。類似物理互動教材、線上刷題練習本。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1120);--ink:light-dark(#141722,#eef0f8);--mut:light-dark(#545b70,#a6adc4);
+--band:light-dark(#1f3fd0,#1a2c8f);--pan:light-dark(#eef1fd,#171c33);--line:light-dark(#d3daf3,#2b3356);
+--acc:light-dark(#e2412a,#ff6b4f);--ok:light-dark(#11804a,#4fd28c);--bad:light-dark(#c9271b,#ff7568);--card:light-dark(#ffffff,#121730)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{line-height:1.15;margin:0 0 .5em;font-weight:900}
+h1{font-size:clamp(36px,6vw,52px)}
+h2{font-size:clamp(26px,3.6vw,38px)}
+h3{font-size:19px;font-weight:700;margin-top:1.2em}
+p{margin:.4em 0 .9em;max-width:70ch}
+ul{padding-left:1.2em;margin:.3em 0 1em}li{margin:.3em 0;max-width:66ch}
+b{font-weight:700}
+.f{display:inline-block;font-weight:700;background:var(--pan);border:1px solid var(--line);border-radius:6px;padding:0 .45em;white-space:nowrap}
+.hero{background:var(--band);color:#fff}
+.hero p{color:#e3e8ff}
+.hero .f{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+#wave{display:block;width:100%;height:clamp(240px,38vh,360px);margin:14px 0 10px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
+.ctl label{display:flex;flex-direction:column;font-size:14px;gap:2px;min-width:180px;flex:1 1 180px;max-width:320px}
+.ctl output{font-weight:700;font-size:17px}
+input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+.hero input[type=range]{accent-color:#ff8a70}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 18px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.hero button{background:#fff;color:#1a2a8a;border-color:#fff;font-weight:700}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+select{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:6px max(5vw,16px);white-space:nowrap}
+nav.toc a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:6px;font-weight:500;font-size:15px}
+nav.toc a:hover{background:var(--pan)}
+nav.toc a.q{background:var(--acc);color:#fff;font-weight:700}
+.scroll{overflow-x:auto}.scroll a{flex:none}
+.alt{background:var(--pan)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.lab{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.lab canvas{display:block;width:100%;height:240px}
+.lab .ctl{margin-top:10px}
+.lab .ctl label{min-width:140px}
+.read{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:8px}
+.read div{font-size:14px;color:var(--mut)}
+.read b{display:block;font-size:24px;color:var(--ink);font-weight:900;line-height:1.2}
+.read b.a{color:var(--acc)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.trap{border-left:4px solid var(--acc);padding:8px 14px;background:var(--card);border-radius:0 8px 8px 0;margin:14px 0;max-width:70ch}
+.alt .trap{background:var(--bg)}
+.trap b{color:var(--acc)}
+.go{margin-top:6px}
+.bars{display:grid;gap:8px;margin:10px 0}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;align-items:center;gap:10px;font-size:14px}
+.bar i{display:block;height:14px;border-radius:3px;background:var(--band)}
+.bar i.hot{background:var(--acc)}
+.bar span:last-child{text-align:right;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:14px 0 22px}
+.cards>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.cards h3{margin-top:0}
+.cards p{font-size:15px;margin:.3em 0}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:500}
+td:nth-child(2){font-weight:700;white-space:nowrap}
+.small{font-size:13.5px;color:var(--mut)}
+/* quiz */
+#quiz{background:var(--band);color:#fff}
+#quiz .small{color:#d6ddff}
+.qset{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 18px}
+#quiz .qset button{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+#quiz .qset button[aria-pressed=true]{background:#fff;color:#1a2a8a;border-color:#fff;font-weight:700}
+#quiz .qset button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+#quiz select{background:#fff;color:#1a2a8a}
+.qbox{background:var(--card);color:var(--ink);border-radius:14px;padding:clamp(16px,3vw,30px);max-width:860px}
+.prog{height:8px;background:var(--pan);border-radius:4px;overflow:hidden;margin-bottom:12px}
+.prog i{display:block;height:100%;background:var(--acc)}
+.qmeta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--mut)}
+.qtext{font-size:19px;font-weight:700;margin:10px 0 16px;white-space:pre-line}
+.ch{display:grid;gap:10px}
+.ch button{text-align:left;display:flex;gap:12px;align-items:flex-start;padding:12px 14px;min-height:52px}
+.ch button span:first-child{font-weight:900;color:var(--mut);flex:none;width:1.2em}
+.ch button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+.ch button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card))}
+.ch button:disabled{cursor:default;color:var(--ink);opacity:1}
+.exp{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--pan);white-space:pre-line}
+.exp b.ok{color:var(--ok)}.exp b.no{color:var(--bad)}
+.qnav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.big{font-size:clamp(44px,8vw,72px);font-weight:900;line-height:1}
+.rev{border-top:1px solid var(--line);padding:12px 0}
+.rev p{margin:.2em 0;white-space:pre-line}
+.stats{margin-top:22px;max-width:860px}
+.stats .bar{color:#fff}
+.stats .bar i{background:#ff9a85}
+.stats .bar i.lo{background:#ffd36e}
+footer{font-size:14px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+<div class="wrap">
+<h1>聲波速通</h1>
+<p>高中選修物理．聲波單元一次掌握：六個重點、五個可以動手的實驗、隨機出題的練習區。下面就是空氣中的聲波：每一顆點是空氣分子，紅線是壓力變化。</p>
+<canvas id="wave" aria-label="縱波模擬：空氣分子疏密分布與壓力曲線"></canvas>
+<div class="ctl">
+<label for="hf">頻率 f <output id="hfo">440 Hz</output><input id="hf" type="range" min="100" max="1000" step="10" value="440"></label>
+<label for="ha">振幅（響度） <output id="hao">中</output><input id="ha" type="range" min="0.1" max="1" step="0.05" value="0.6"></label>
+<button id="hplay" type="button">播放聲音</button>
+<div class="read" style="margin:0"><div style="color:#d6ddff">波長 λ = v / f<b id="hl" style="color:#fff">0.78 m</b></div></div>
+</div>
+<p class="small" style="color:#c9d2ff;margin-top:14px">調高頻率，疏密變得更擠（波長變短），但波往右跑的速度不變：聲速只由介質決定。紅點那顆分子只在原地來回振動。</p>
+</div>
+</header>
+
+<nav class="toc scroll" aria-label="章節">
+<a href="#nature">本質</a><a href="#speed">聲速</a><a href="#traits">三要素與分貝</a><a href="#phen">反射干涉拍</a><a href="#sw">弦與氣柱</a><a href="#dop">都卜勒</a><a href="#sheet">公式表</a><a href="#quiz" class="q">開始練習</a>
+</nav>
+
+<section class="band" id="nature">
+<div class="wrap grid">
+<div>
+<h2>聲波是靠介質疏密傳遞的縱波</h2>
+<ul>
+<li>介質振動方向與波前進方向<b>平行</b> → <b>縱波</b>。氣體、液體不能承受剪力，所以聲波在其中只能是縱波。</li>
+<li>需要介質，<b>真空不能傳聲</b>。介質分子只在平衡點附近來回振動，傳過去的是能量與振動狀態。</li>
+<li><b>密部</b>：分子最擠、壓力最大；<b>疏部</b>：分子最稀、壓力最小。相鄰兩密部距離 = 一個波長 λ。</li>
+<li>位移波與壓力波相差 <b>¼ 波長</b>：位移為零處壓力變化最大（密部、疏部中心）；位移最大處壓力變化為零。</li>
+</ul>
+<div class="trap"><b>易錯：</b>密部中心的分子「位移是零」，不是位移最大。看上方動畫，紅線最高點（密部）正好落在分子左右兩邊都往它擠的位置。</div>
+<button class="go" data-t="nature" type="button">練這一節</button>
+</div>
+<div class="lab">
+<h3 style="margin-top:0">位移與壓力的關係</h3>
+<canvas id="phase" aria-label="位移曲線與壓力曲線相差四分之一波長"></canvas>
+<p class="small">藍線：位移（向右為正）；紅線：壓力變化。紅線峰值處藍線剛好通過零，而且左邊分子往右、右邊分子往左擠過來。</p>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="speed">
+<div class="wrap grid">
+<div>
+<h2>聲速由介質決定，與頻率無關</h2>
+<ul>
+<li><span class="f">v = f λ</span>。換介質時<b>頻率不變</b>（由聲源決定），波速和波長一起變。</li>
+<li>空氣中 <span class="f">v ≈ 331 + 0.6T</span>（m/s，T 為攝氏溫度）；20°C 約 343 m/s，題目常取 340 m/s。</li>
+<li>一般 <b>固體 &gt; 液體 &gt; 氣體</b>。介質越難壓縮、密度越小，聲速越快。</li>
+<li>同一介質中，高音低音、大聲小聲的聲速都一樣，否則遠處聽音樂會亂掉。</li>
+</ul>
+<div class="trap"><b>易錯：</b>聲波從空氣進入水中，頻率不變、波速變大，所以<b>波長變長</b>。</div>
+<button class="go" data-t="speed" type="button">練這一節</button>
+</div>
+<div class="lab">
+<h3 style="margin-top:0">不同介質的聲速（約略值）</h3>
+<div class="bars" id="vbars"></div>
+<div class="ctl"><label for="tt">空氣溫度 T <output id="tto">20°C</output><input id="tt" type="range" min="-20" max="40" step="1" value="20"></label></div>
+<div class="read"><div>空氣聲速 331 + 0.6T<b class="a" id="tv">343 m/s</b></div><div>440 Hz 的波長<b id="tl">0.78 m</b></div></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="traits">
+<div class="wrap grid">
+<div>
+<h2>響度看振幅、音調看頻率、音色看波形</h2>
+<ul>
+<li><b>響度</b> ↔ 振幅／強度。點聲源 <span class="f">I = P / 4πr²</span>，距離加倍強度剩 ¼。</li>
+<li>聲強級 <span class="f">β = 10 log(I / I₀)</span>，<span class="f">I₀ = 10⁻¹² W/m²</span>（聽覺閾）。強度 ×10 → +10 dB；×100 → +20 dB；×2 → 約 +3 dB。</li>
+<li><b>音調</b> ↔ 頻率。人耳約可聽 20–20000 Hz；低於 20 Hz 為次聲波，高於 20000 Hz 為超聲波。</li>
+<li><b>音色</b> ↔ 波形，由基音與各泛音的強度比例決定。同音高同響度，小提琴和鋼琴仍聽得出來。</li>
+</ul>
+<h3>常見聲音的聲強級（約略值）</h3>
+<div class="bars" id="dbars"></div>
+<button class="go" data-t="traits" type="button">練這一節</button>
+</div>
+<div class="lab">
+<h3 style="margin-top:0">同音調、不同音色</h3>
+<canvas id="tim" aria-label="不同波形"></canvas>
+<div class="seg" id="tims" style="margin-top:10px"></div>
+<p class="small">四種波形頻率都是 262 Hz（中央 C），點按鈕可聽。波形越「尖」，含的高頻泛音越多，聲音越亮。</p>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="phen">
+<div class="wrap grid">
+<div>
+<h2>反射、折射、繞射、干涉、拍</h2>
+<ul>
+<li><b>反射</b>：回聲測距 <span class="f">d = vt / 2</span>（來回）。人耳分辨回聲需間隔約 0.1 s → 牆至少約 17 m 遠。</li>
+<li><b>折射</b>：聲速隨溫度變，聲波往溫度低（聲速慢）處彎。夜晚地面冷、上空暖，聲波往下彎，遠方聲音較清楚。</li>
+<li><b>繞射</b>：可聽聲波長約 1.7 cm–17 m，跟門、牆的尺寸相近，繞射明顯：隔牆聽得到聲音卻看不到人。</li>
+<li><b>干涉</b>（兩同相聲源）：路徑差 <span class="f">Δ = nλ</span> 加強；<span class="f">Δ = (n + ½)λ</span> 減弱。</li>
+<li><b>拍</b>：頻率接近的兩聲波疊加，響度忽大忽小，<span class="f">f拍 = |f₁ − f₂|</span>。調音時拍消失代表頻率相同。</li>
+</ul>
+<div class="trap"><b>易錯：</b>音叉黏蠟頻率<b>變低</b>。若黏蠟後拍頻變小，代表它更接近另一支，另一支頻率比它原本低。</div>
+<button class="go" data-t="phen" type="button">練這一節</button>
+</div>
+<div class="lab">
+<h3 style="margin-top:0">拍頻實驗</h3>
+<canvas id="beat" aria-label="兩頻率疊加的拍"></canvas>
+<div class="ctl">
+<label for="b1">f₁ <output id="b1o">440 Hz</output><input id="b1" type="range" min="430" max="450" step="1" value="440"></label>
+<label for="b2">f₂ <output id="b2o">444 Hz</output><input id="b2" type="range" min="430" max="450" step="1" value="444"></label>
+</div>
+<div class="read"><div>拍頻 |f₁ − f₂|<b class="a" id="bf">4 次/秒</b></div><div><button id="bplay" type="button">播放 3 秒</button></div></div>
+<p class="small">圖中為 1 秒內的疊加波，紅色包絡線每鼓起一次就是聽到一次「變大聲」。</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="sw">
+<div class="wrap">
+<h2>駐波：邊界決定哪些頻率能存在</h2>
+<div class="cards">
+<div><h3>弦（兩端固定）</h3><p>兩端都是節點，<span class="f">L = nλ/2</span></p><p><span class="f">fₙ = n v / 2L</span>，n = 1, 2, 3…（所有整數倍）</p><p>弦上波速 <span class="f">v = √(T/μ)</span>：張力 T 大、線密度 μ 小 → 音調高。</p></div>
+<div><h3>開管（兩端開口）</h3><p>兩端都是位移波腹，<span class="f">L = nλ/2</span></p><p><span class="f">fₙ = n v / 2L</span>，n = 1, 2, 3…（所有整數倍）</p><p>v 是空氣聲速，天氣熱 → 音調升高。</p></div>
+<div><h3>閉管（一端封閉）</h3><p>閉端位移波節、開端波腹，<span class="f">L = (2n−1)λ/4</span></p><p><span class="f">f = (2n−1) v / 4L</span>（只有奇數倍）</p><p>同長度時，基音是開管的一半。</p></div>
+</div>
+<div class="grid">
+<div class="lab">
+<canvas id="swc" aria-label="駐波模擬"></canvas>
+<div class="seg" id="swt" style="margin-top:10px"></div>
+<div class="seg" id="swn" style="margin-top:8px"></div>
+<div class="ctl">
+<label for="swl">長度 L <output id="swlo">0.50 m</output><input id="swl" type="range" min="0.2" max="2" step="0.05" value="0.5"></label>
+<label for="swv" id="swvl">弦上波速 v <output id="swvo">300 m/s</output><input id="swv" type="range" min="100" max="600" step="10" value="300"></label>
+</div>
+<div class="read"><div>波長 λ<b id="swlam">1.00 m</b></div><div>頻率 f<b class="a" id="swf">300 Hz</b></div><div id="swfx">公式<b id="swfm" style="font-size:18px">f = n v / 2L</b></div></div>
+</div>
+<div>
+<h3 style="margin-top:0">共鳴管實驗（測聲速）</h3>
+<p>音叉（頻率 f）放在管口，降低水面，空氣柱長度依序到 L₁、L₂ 時聲音最大。相鄰兩次共鳴相差半波長：</p>
+<p><span class="f">L₂ − L₁ = λ/2 → v = 2f(L₂ − L₁)</span></p>
+<p>用差值可以消去<b>端點修正</b>（實際波腹在管口外一點點，約 0.6 倍管半徑），所以不用 v = 4fL₁。</p>
+<div class="trap"><b>易錯：</b>弦樂器受熱弦變鬆，音調<b>降低</b>；管樂器受熱聲速變快，音調<b>升高</b>。另外弦振動的頻率等於發出聲音的頻率，但弦上的波速、波長都和空氣中的不同。</div>
+<p><b>共振（共鳴）</b>：外加振動頻率等於物體自然頻率時振幅最大，例如音叉共鳴箱、共鳴管。</p>
+<button class="go" data-t="sw" type="button">練這一節</button>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="dop">
+<div class="wrap grid">
+<div>
+<h2>都卜勒效應：靠近變高、遠離變低</h2>
+<p><span class="f" style="font-size:20px">f′ = f · (v ± v₀) / (v ∓ vₛ)</span></p>
+<ul>
+<li>上面的符號（分子 +、分母 −）用在「互相靠近」，下面的用在「互相遠離」。v 為聲速，v₀ 觀察者速率，vₛ 聲源速率。</li>
+<li><b>聲源移動</b>：前方波長被壓縮 <span class="f">λ′ = (v − vₛ) / f</span>，後方拉長 <span class="f">(v + vₛ) / f</span>。</li>
+<li><b>觀察者移動</b>：波長不變，改變的是他每秒碰到的波峰數。</li>
+<li>相對速率相同時，聲源靠近造成的頻率變化比觀察者靠近大。</li>
+<li>vₛ ≥ v：波前疊成圓錐形震波，產生<b>音爆</b>。</li>
+</ul>
+<button class="go" data-t="dop" type="button">練這一節</button>
+</div>
+<div class="lab">
+<canvas id="dopc" aria-label="移動聲源的波前" style="height:260px"></canvas>
+<div class="ctl"><label for="dv">聲源速率 vₛ <output id="dvo">0.30 v</output><input id="dv" type="range" min="0" max="1.4" step="0.05" value="0.3"></label></div>
+<div class="read"><div>聲源 500 Hz，vₛ<b id="dvs">102 m/s</b></div><div>前方聽到<b class="a" id="dff">714 Hz</b></div><div>後方聽到<b id="dfb">385 Hz</b></div></div>
+<p class="small">聲速取 340 m/s。把速率拉超過 1.0 v 看看震波。</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="sheet">
+<div class="wrap">
+<h2>考前公式表</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>主題</th><th>公式</th><th>記法與提醒</th></tr></thead>
+<tbody>
+<tr><td>波速</td><td>v = f λ</td><td>換介質 f 不變</td></tr>
+<tr><td>空氣聲速</td><td>v ≈ 331 + 0.6T</td><td>T 用攝氏；未註明取 340 m/s</td></tr>
+<tr><td>回聲測距</td><td>d = v t / 2</td><td>時間是來回</td></tr>
+<tr><td>強度</td><td>I = P / 4πr²</td><td>距離 n 倍，強度 1/n² 倍</td></tr>
+<tr><td>聲強級</td><td>β = 10 log(I/I₀)</td><td>I₀ = 10⁻¹² W/m²；×10 → +10 dB</td></tr>
+<tr><td>干涉</td><td>Δ = nλ ／ (n+½)λ</td><td>同相聲源：整數倍加強、半整數倍減弱</td></tr>
+<tr><td>拍</td><td>f拍 = |f₁ − f₂|</td><td>黏蠟使頻率變低</td></tr>
+<tr><td>弦波速</td><td>v = √(T/μ)</td><td>張力 4 倍 → 頻率 2 倍</td></tr>
+<tr><td>弦、開管</td><td>fₙ = n v / 2L</td><td>所有整數倍</td></tr>
+<tr><td>閉管</td><td>f = (2n−1) v / 4L</td><td>只有奇數倍</td></tr>
+<tr><td>共鳴管</td><td>v = 2f (L₂ − L₁)</td><td>相鄰共鳴差 λ/2</td></tr>
+<tr><td>都卜勒</td><td>f′ = f (v ± v₀)/(v ∓ vₛ)</td><td>靠近取上方符號</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band" id="quiz">
+<div class="wrap">
+<h2>練習區</h2>
+<p class="small">數值題每次隨機產生，做幾次都不會重複；未註明時聲速取 340 m/s。按鍵 1–4 作答，Enter 下一題。</p>
+<div class="qset" id="qtopics" role="group" aria-label="選擇主題"></div>
+<div class="qset">
+<label for="qn" class="small">題數</label>
+<select id="qn"><option value="10">10 題</option><option value="20">20 題</option><option value="30">30 題</option></select>
+<button id="qstart" class="pri" type="button">開始新一輪</button>
+<button id="qwrong" type="button">只練錯題</button>
+</div>
+<div class="qbox" id="qbox" aria-live="polite"></div>
+<div class="stats">
+<h3>累計正確率</h3>
+<div class="bars" id="qstats"></div>
+<p class="small" id="qsnote">紀錄只存在這台裝置的瀏覽器裡。</p>
+<button id="qreset" type="button" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.45)">清除紀錄</button>
+</div>
+</div>
+</section>
+
+<footer class="band"><div class="wrap">依高中選修物理「波動」中聲波相關內容整理；表中聲速、分貝為約略值。</div></footer>
+
+<span id="probe" style="display:none"></span>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU=Math.PI*2;
+
+/* ---------- colours for canvas ---------- */
+const probe=$('probe');let C={};
+function cols(){for(const k of['ink','mut','band','acc','line','pan','ok']){probe.style.color=`var(--${k})`;C[k]=getComputedStyle(probe).color}}
+cols();
+new MutationObserver(cols).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',cols);
+
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+ if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);return[x,r.width,r.height]}
+
+/* ---------- audio ---------- */
+let ac=null;
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}catch(e){return null}}
+function tone(fs,dur,type='sine',vol=.15){const a=audio();if(!a)return;const g=a.createGain();g.gain.setValueAtTime(0,a.currentTime);g.gain.linearRampToValueAtTime(vol,a.currentTime+.03);g.gain.setValueAtTime(vol,a.currentTime+dur-.08);g.gain.linearRampToValueAtTime(0,a.currentTime+dur);g.connect(a.destination);
+ fs.forEach(f=>{const o=a.createOscillator();o.type=type;o.frequency.value=f;o.connect(g);o.start();o.stop(a.currentTime+dur)})}
+
+/* ---------- hero longitudinal wave ---------- */
+let heroOsc=null,heroGain=null;
+const hf=$('hf'),ha=$('ha');
+function heroRead(){const f=+hf.value;$('hfo').textContent=f+' Hz';$('hl').textContent=(343/f).toFixed(2)+' m';const a=+ha.value;$('hao').textContent=a<.35?'小':a<.7?'中':'大';
+ if(heroOsc){heroOsc.frequency.setTargetAtTime(f,ac.currentTime,.03);heroGain.gain.setTargetAtTime(.04+.16*a,ac.currentTime,.03)}}
+hf.addEventListener('input',heroRead);ha.addEventListener('input',heroRead);
+$('hplay').addEventListener('click',()=>{
+ if(heroOsc){heroGain.gain.setTargetAtTime(0,ac.currentTime,.03);const o=heroOsc;setTimeout(()=>{try{o.stop()}catch(e){}},200);heroOsc=null;$('hplay').textContent='播放聲音';return}
+ const a=audio();if(!a)return;heroGain=a.createGain();heroGain.gain.value=0;heroGain.connect(a.destination);heroOsc=a.createOscillator();heroOsc.frequency.value=+hf.value;heroOsc.connect(heroGain);heroOsc.start();heroRead();$('hplay').textContent='停止';});
+const jit=[];for(let i=0;i<4000;i++)jit.push(((Math.sin(i*12.9898)*43758.5453)%1+1)%1);
+function drawHero(t){const[x,W,H]=fit($('wave'));const f=+hf.value,amp=+ha.value;
+ const lam=Math.max(40,W*.34*(343/f)),k=TAU/lam,vpx=90,w=k*vpx,A=amp*Math.min(13,lam/7);
+ const top=8,ph=H*.58,dx=Math.max(7,W/110),rows=9,cols=Math.ceil(W/dx)+2;
+ for(let i=-1;i<cols;i++){const x0=i*dx;const s=A*Math.sin(k*x0-w*t);
+  for(let r=0;r<rows;r++){const j=jit[(i+5)*rows+r]||.5;const y=top+ (r+.5)*ph/rows + (j-.5)*ph/rows*.6;
+   const red=(i===Math.round(cols/2)&&r===4);x.fillStyle=red?'#ff8a70':'rgba(255,255,255,.85)';x.beginPath();x.arc(x0+s+(j-.5)*dx*.5,y,red?5:2.3,0,TAU);x.fill()}}
+ // labels for compression/rarefaction
+ x.font='600 13px "Noto Sans TC",sans-serif';x.textAlign='center';
+ for(const[off,lab]of[[Math.PI,'密部'],[0,'疏部']]){const x1=(((off+w*t)/k)%lam+lam)%lam;for(let xx=x1;xx<W;xx+=lam)if(xx>20&&xx<W-20){x.fillStyle=lab==='密部'?'#ffd0c5':'#b8c4ff';x.fillText(lab,xx,top+ph+18)}}
+ // curves
+ const y0=top+ph+28,ch=H-y0-6,mid=y0+ch/2;
+ x.strokeStyle='rgba(255,255,255,.25)';x.lineWidth=1;x.beginPath();x.moveTo(0,mid);x.lineTo(W,mid);x.stroke();
+ x.strokeStyle='#ff8a70';x.lineWidth=2.5;x.beginPath();for(let px=0;px<=W;px+=3){const p=-Math.cos(k*px-w*t)*amp;const yy=mid-p*ch*.45;px?x.lineTo(px,yy):x.moveTo(px,yy)}x.stroke();
+ x.fillStyle='#ffd0c5';x.textAlign='left';x.fillText('壓力變化',6,y0+12);}
+
+/* ---------- phase canvas ---------- */
+function drawPhase(t){const cv=$('phase');const[x,W,H]=fit(cv);const lam=W/2.2,k=TAU/lam,w=k*60,mid=H/2,A=H*.32;
+ x.strokeStyle=C.line;x.lineWidth=1;x.beginPath();x.moveTo(0,mid);x.lineTo(W,mid);x.stroke();
+ const line=(fn,c)=>{x.strokeStyle=c;x.lineWidth=2.5;x.beginPath();for(let p=0;p<=W;p+=3){const y=mid-fn(p)*A;p?x.lineTo(p,y):x.moveTo(p,y)}x.stroke()};
+ line(p=>Math.sin(k*p-w*t),C.band);line(p=>-Math.cos(k*p-w*t),C.acc);
+ // arrows showing displacement of particles on axis
+ x.fillStyle=C.ink;for(let p=10;p<W;p+=W/22){const s=Math.sin(k*p-w*t)*12;x.beginPath();x.arc(p+s,mid,3,0,TAU);x.fill()}
+ x.font='600 13px "Noto Sans TC",sans-serif';x.fillStyle=C.band;x.fillText('位移',6,16);x.fillStyle=C.acc;x.fillText('壓力',50,16)}
+
+/* ---------- speed bars ---------- */
+const media=[['空氣 20°C',343],['水',1480],['海水',1530],['木材（順紋）',3800],['鋁',6400],['鋼',5900]];
+$('vbars').innerHTML=media.map(([n,v])=>`<div class="bar"><span>${n}</span><i style="width:${v/6400*100}%"${n.startsWith('空氣')?' class="hot"':''}></i><span>${v}</span></div>`).join('');
+function speedRead(){const T=+$('tt').value,v=331+.6*T;$('tto').textContent=T+'°C';$('tv').textContent=v.toFixed(1)+' m/s';$('tl').textContent=(v/440).toFixed(3)+' m'}
+$('tt').addEventListener('input',speedRead);
+
+/* ---------- dB bars ---------- */
+const dbs=[['呼吸聲',10],['耳語',30],['一般交談',60],['車水馬龍',80],['捷運進站',100],['演唱會前排',110],['痛覺閾',120]];
+$('dbars').innerHTML=dbs.map(([n,d])=>`<div class="bar"><span>${n}</span><i style="width:${d/130*100}%"${d>=85?' class="hot"':''}></i><span>${d} dB</span></div>`).join('');
+
+/* ---------- timbre ---------- */
+const waves=[['sine','正弦波',p=>Math.sin(p)],['triangle','三角波',p=>2/Math.PI*Math.asin(Math.sin(p))],['square','方波',p=>Math.sin(p)>=0?.8:-.8],['sawtooth','鋸齒波',p=>{const u=(p/TAU)%1;return .9*(2*u-1)}]];
+let timSel=0;
+$('tims').innerHTML=waves.map((w,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===0}">${w[1]}</button>`).join('');
+$('tims').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;timSel=+b.dataset.i;[...$('tims').children].forEach((c,i)=>c.setAttribute('aria-pressed',i===timSel));tone([262],1,waves[timSel][0],.12);drawTim(0)});
+function drawTim(t){const[x,W,H]=fit($('tim'));const mid=H/2,A=H*.38,fn=waves[timSel][2];
+ x.strokeStyle=C.line;x.lineWidth=1;x.beginPath();x.moveTo(0,mid);x.lineTo(W,mid);x.stroke();
+ x.strokeStyle=C.acc;x.lineWidth=3;x.beginPath();for(let p=0;p<=W;p+=1.5){const y=mid-fn(p/W*TAU*3+t*2)*A;p?x.lineTo(p,y):x.moveTo(p,y)}x.stroke()}
+
+/* ---------- beats ---------- */
+const b1=$('b1'),b2=$('b2');
+function beatRead(){$('b1o').textContent=b1.value+' Hz';$('b2o').textContent=b2.value+' Hz';const d=Math.abs(b1.value-b2.value);$('bf').textContent=d+' 次/秒'}
+b1.addEventListener('input',beatRead);b2.addEventListener('input',beatRead);
+$('bplay').addEventListener('click',()=>tone([+b1.value,+b2.value],3,'sine',.1));
+function drawBeat(){const[x,W,H]=fit($('beat'));const f1=+b1.value,f2=+b2.value,mid=H/2,A=H*.22;
+ x.strokeStyle=C.mut;x.globalAlpha=.55;x.lineWidth=1;
+ for(let p=0;p<W;p++){const t=p/W;const env=Math.abs(2*Math.cos(Math.PI*(f1-f2)*t));x.beginPath();x.moveTo(p+.5,mid-env*A);x.lineTo(p+.5,mid+env*A);x.stroke()}
+ x.globalAlpha=1;x.strokeStyle=C.acc;x.lineWidth=2.5;
+ for(const s of[1,-1]){x.beginPath();for(let p=0;p<=W;p+=2){const t=p/W;const y=mid-s*Math.abs(2*Math.cos(Math.PI*(f1-f2)*t))*A;p?x.lineTo(p,y):x.moveTo(p,y)}x.stroke()}
+ x.fillStyle=C.mut;x.font='13px "Noto Sans TC",sans-serif';x.fillText('0 s',4,H-6);x.textAlign='right';x.fillText('1 s',W-4,H-6);x.textAlign='left'}
+
+/* ---------- standing waves ---------- */
+const types=[['str','弦'],['open','開管'],['closed','閉管']];
+let swT='str',swN=1;
+$('swt').innerHTML=types.map(([k,n])=>`<button type="button" data-k="${k}" aria-pressed="${k===swT}">${n}</button>`).join('');
+function swButtons(){const ns=swT==='closed'?[1,3,5,7,9]:[1,2,3,4,5];if(!ns.includes(swN))swN=ns[0];
+ $('swn').innerHTML=ns.map(n=>`<button type="button" data-n="${n}" aria-pressed="${n===swN}">${swT==='closed'?n+' 倍':'n = '+n}</button>`).join('')}
+$('swt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;swT=b.dataset.k;[...$('swt').children].forEach(c=>c.setAttribute('aria-pressed',c.dataset.k===swT));swButtons();swRead()});
+$('swn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;swN=+b.dataset.n;[...$('swn').children].forEach(c=>c.setAttribute('aria-pressed',+c.dataset.n===swN));swRead()});
+$('swl').addEventListener('input',swRead);$('swv').addEventListener('input',swRead);
+function swRead(){const L=+$('swl').value,v=swT==='str'?+$('swv').value:340;$('swlo').textContent=L.toFixed(2)+' m';$('swvo').textContent=$('swv').value+' m/s';
+ $('swvl').style.display=swT==='str'?'':'none';
+ const lam=swT==='closed'?4*L/swN:2*L/swN,f=v/lam;$('swlam').textContent=lam.toFixed(2)+' m';$('swf').textContent=Math.round(f)+' Hz';
+ $('swfm').textContent=swT==='closed'?`f = ${swN}·v / 4L（v = 340）`:swT==='open'?`f = ${swN}·v / 2L（v = 340）`:`f = ${swN}·v / 2L`}
+function drawSW(t){const[x,W,H]=fit($('swc'));const pad=28,x0=pad,x1=W-pad,len=x1-x0,mid=H/2-6,A=H*.3,c=Math.cos(TAU*.7*t);
+ const shape=swT==='str'?u=>Math.sin(swN*Math.PI*u):swT==='open'?u=>Math.cos(swN*Math.PI*u):u=>Math.sin(swN*Math.PI*u/2);
+ if(swT!=='str'){x.fillStyle=C.pan;x.fillRect(x0,mid-A-14,len,2*A+28);x.fillStyle=C.mut;x.fillRect(x0,mid-A-18,len,4);x.fillRect(x0,mid+A+14,len,4);
+  if(swT==='closed')x.fillRect(x0-6,mid-A-18,8,2*A+36)}
+ else{x.fillStyle=C.ink;x.fillRect(x0-6,mid-24,6,48);x.fillRect(x1,mid-24,6,48)}
+ x.setLineDash([5,5]);x.strokeStyle=C.mut;x.lineWidth=1.2;for(const s of[1,-1]){x.beginPath();for(let p=0;p<=len;p+=2){const y=mid-s*shape(p/len)*A;p?x.lineTo(x0+p,y):x.moveTo(x0+p,y)}x.stroke()}x.setLineDash([]);
+ x.strokeStyle=swT==='str'?C.ink:C.acc;x.lineWidth=3;x.beginPath();for(let p=0;p<=len;p+=2){const y=mid-shape(p/len)*A*c;p?x.lineTo(x0+p,y):x.moveTo(x0+p,y)}x.stroke();
+ // node / antinode labels
+ x.font='700 13px "Noto Sans TC",sans-serif';x.textAlign='center';
+ const steps=swN*(swT==='closed'?1:2);
+ for(let j=0;j<=steps;j++){const u=j/steps;const v=Math.abs(shape(u));const isN=v<.05;x.fillStyle=isN?C.band:C.acc;x.fillText(isN?'節':'腹',x0+u*len,H-8)}
+ x.textAlign='left';x.fillStyle=C.mut;x.font='12px "Noto Sans TC",sans-serif';if(swT!=='str')x.fillText('曲線為空氣分子位移',x0,14)}
+
+/* ---------- doppler ---------- */
+const dv=$('dv');
+function dopRead(){const M=+dv.value,vs=M*340;$('dvo').textContent=M.toFixed(2)+' v';$('dvs').textContent=Math.round(vs)+' m/s';
+ $('dff').textContent=M>=1?'震波（音爆）':Math.round(500*340/(340-vs))+' Hz';$('dfb').textContent=Math.round(500*340/(340+vs))+' Hz'}
+dv.addEventListener('input',dopRead);
+function drawDop(t){const[x,W,H]=fit($('dopc'));const M=+dv.value,c=70,vs=M*c,Te=.35,mid=H/2;
+ const P=vs>0?Math.min(9,W*.7/vs):6,tau=still?P*.85:t%P,xs0=vs>0?W*.15:W/2,src=xs0+vs*tau;
+ x.lineWidth=1.6;
+ for(let te=Math.floor(tau/Te)*Te;te>=0;te-=Te){const r=c*(tau-te);if(r>W*1.5)break;const cx=xs0+vs*te;x.strokeStyle=C.band;x.globalAlpha=Math.max(.15,1-r/(W*.9));x.beginPath();x.arc(cx,mid,r,0,TAU);x.stroke()}
+ x.globalAlpha=1;x.fillStyle=C.acc;x.beginPath();x.arc(src,mid,8,0,TAU);x.fill();
+ x.font='700 13px "Noto Sans TC",sans-serif';x.fillStyle=C.ink;x.textAlign='left';x.fillText('後方',6,18);x.textAlign='right';x.fillText('前方 →',W-6,18);x.textAlign='left'}
+
+/* ---------- animation loop ---------- */
+const live=new Set();
+const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?live.add(e.target.id):live.delete(e.target.id)));
+const draws={wave:drawHero,phase:drawPhase,tim:drawTim,beat:drawBeat,swc:drawSW,dopc:drawDop};
+Object.keys(draws).forEach(id=>io.observe($(id)));
+function frame(now){const t=still?.6:now/1000;for(const id of live)draws[id](t);requestAnimationFrame(frame)}
+
+/* ================= QUIZ ================= */
+const TOP={nature:'聲波本質',speed:'聲速',traits:'三要素與分貝',phen:'反射干涉拍',sw:'弦與氣柱',dop:'都卜勒'};
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[R(0,a.length-1)];
+const fm=x=>String(+(+x).toFixed(3));
+const sup=n=>String(n).replace(/[-0-9]/g,c=>'⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(c)]);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=R(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+// numeric choices: correct first; pads unique distractors
+function num(v,wr,u){const s=x=>fm(x)+(u?' '+u:'');const out=[s(v)];for(const w of wr){const z=s(w);if(w>0&&!out.includes(z))out.push(z)}for(const k of[2,.5,1.5,3,.25]){if(out.length>=4)break;const z=s(v*k);if(!out.includes(z))out.push(z)}return out.slice(0,4)}
+
+const bank=[
+['nature','聲波在空氣中傳播時屬於哪一種波？',['縱波','橫波','電磁波','視頻率而定，可能是橫波'],'空氣分子的振動方向與傳播方向平行，形成疏密相間的縱波。氣體、液體無法承受剪力，聲波在其中只能是縱波。'],
+['nature','太空人在真空中面對面大喊卻聽不到對方，主要原因是？',['真空中沒有介質能傳遞聲波','聲波在真空中速度太快','真空中聲音頻率變為零','聲波在真空中全部被反射'],'聲波是機械波，必須靠介質分子的碰撞傳遞，真空中沒有介質。'],
+['nature','聲波「密部」中心處，介質的位移與壓力變化分別為？',['位移為零、壓力變化最大','位移最大、壓力變化最大','位移最大、壓力變化為零','位移為零、壓力變化為零'],'位移波與壓力波相差 ¼ 波長。密部中心兩側的分子都往它擠，它本身位移為零，壓力最大。'],
+['nature','聲波傳播時，空氣分子會？',['在平衡位置附近來回振動，不隨波前進','跟著聲波一路前進到耳朵','沿垂直傳播方向上下振動','完全靜止，只有能量移動'],'波傳遞的是能量與振動狀態，介質本身只在原地附近振動；聲波是縱波，振動方向與傳播方向平行。'],
+['nature','相鄰兩個密部之間的距離等於？',['一個波長','半個波長','四分之一波長','兩個波長'],'密部到下一個密部是一個完整週期的距離，即 λ；密部到相鄰疏部才是 λ/2。'],
+['speed','聲波由空氣傳入水中，下列何者不變？',['頻率','波長','波速','三者都會改變'],'頻率由聲源決定，換介質不變。水中聲速較大，所以波長變長。'],
+['speed','一般情況下，聲速的大小順序為？',['固體 > 液體 > 氣體','氣體 > 液體 > 固體','液體 > 固體 > 氣體','三者相同'],'固體最難壓縮（彈性最大），聲速通常最快；氣體最慢。'],
+['speed','同溫度的空氣中，高音與低音的傳播速率？',['相同','高音較快','低音較快','視響度而定'],'聲速只由介質（與溫度）決定，與頻率、振幅無關。'],
+['speed','耳朵貼在鐵軌上，比從空氣中更早聽到遠方火車聲，因為？',['聲波在鋼鐵中傳得比空氣快','鋼鐵中的聲波頻率較高','鋼鐵會放大聲音的振幅','空氣中的聲波會被反射'],'鋼中聲速約 5900 m/s，空氣約 340 m/s。'],
+['speed','氣溫升高時，空氣中的聲速會？',['變快','變慢','不變','先變快再變慢'],'v ≈ 331 + 0.6T，溫度每升高 1°C 聲速約增加 0.6 m/s。'],
+['traits','決定聲音「音調」高低的是？',['頻率','振幅','波形','波速'],'音調 ↔ 頻率；響度 ↔ 振幅；音色 ↔ 波形。'],
+['traits','小提琴和鋼琴演奏同一個音、一樣大聲，仍能分辨出來，是因為？',['音色（波形）不同','頻率不同','振幅不同','聲速不同'],'兩者基音相同，但泛音組成比例不同，所以波形不同，音色不同。'],
+['traits','用力敲鼓使聲音變大，改變的主要是？',['振幅（響度）','頻率（音調）','音色','聲速'],'敲得越用力，鼓皮振幅越大，響度越大；鼓皮的頻率由本身決定。'],
+['traits','頻率 30000 Hz 的聲波屬於？',['超聲波','次聲波','可聽聲','電磁波'],'人耳約可聽 20–20000 Hz，高於 20000 Hz 為超聲波。'],
+['traits','聲強級增加 20 dB，表示強度變為原來的幾倍？',['100 倍','20 倍','2 倍','10 倍'],'每 +10 dB 強度 ×10，+20 dB 即 ×10×10 = 100 倍。'],
+['traits','兩個相同聲源同時發聲（不考慮干涉），聲強級比單一聲源約多多少？',['3 dB','6 dB','10 dB','聲強級變 2 倍'],'強度變 2 倍，Δβ = 10 log 2 ≈ 3 dB。dB 不能直接相加。'],
+['phen','人耳要分辨回聲與原聲，兩者約需相隔 0.1 s。聲速 340 m/s 時，人與反射牆至少要相距約？',['17 m','34 m','8.5 m','3.4 m'],'來回距離 = 340 × 0.1 = 34 m，所以單程 17 m。'],
+['phen','夜晚遠處的聲音常比白天清楚，主要原因是？',['近地面氣溫低、上方高，聲波向下折射','夜晚聲波頻率較高','夜晚聲波不會繞射','夜晚空氣較稀薄'],'聲波往聲速慢（溫度低）的區域偏折。夜晚地面冷，聲波往下彎回地面。'],
+['phen','隔著牆聽得到房內有人說話卻看不到人，主要因為聲波？',['波長較長，繞射明顯','波速比光慢','頻率比光高','能穿透所有物體'],'可聽聲波長約 1.7 cm–17 m，與門窗尺寸相近，繞射明顯；可見光波長極短，幾乎不繞射。'],
+['phen','鋼琴調音師同時敲標準音叉與琴弦，拍逐漸變慢直到消失，表示？',['琴弦頻率已與音叉相同','琴弦頻率是音叉的兩倍','琴弦停止振動','聲速變為零'],'f拍 = |f₁ − f₂|，拍消失代表頻率差為零。'],
+['phen','兩同相聲源在某點產生破壞性干涉，該點的路徑差可能是？',['0.5λ','λ','2λ','0'],'同相聲源：路徑差為半波長的奇數倍時減弱，為整數倍波長時加強。'],
+['phen','「拍」現象中，聲音忽強忽弱的頻率等於？',['兩頻率之差','兩頻率之和','兩頻率的平均','兩頻率之積'],'f拍 = |f₁ − f₂|；聽到的音調則約為兩者平均。'],
+['sw','兩端固定的弦形成駐波時，兩端必為？',['節點','腹點','一端節點一端腹點','不一定'],'固定端無法移動，必為節點，所以 L = nλ/2。'],
+['sw','一端封閉的空氣柱（閉管）只能產生哪些頻率？',['基音的奇數倍','基音的偶數倍','基音的所有整數倍','只有基音'],'閉端為位移波節、開端為波腹，L = (2n−1)λ/4，頻率只有 1、3、5…倍。'],
+['sw','長度相同的開管與閉管，閉管基音頻率是開管基音的？',['1/2 倍','2 倍','1 倍','1/4 倍'],'開管 f₁ = v/2L，閉管 f₁ = v/4L。'],
+['sw','天氣變熱時，長笛（管樂器）的音調會？',['變高，因為空氣聲速變快','變低，因為空氣變稀薄','不變','變低，因為管子熱脹變長很多'],'管樂器 f ∝ v，溫度升高聲速變快，音調變高；管子熱脹的影響極小。'],
+['sw','吉他手把弦轉緊（張力變大），音調會？',['變高','變低','不變','先變低再變高'],'v = √(T/μ)，張力大 → 波速大 → f = v/2L 變大。'],
+['sw','共鳴管實驗中，相鄰兩次共鳴的空氣柱長度差等於？',['半個波長','一個波長','四分之一波長','兩個波長'],'閉管共鳴長度為 λ/4、3λ/4、5λ/4…，相鄰差 λ/2。'],
+['sw','開管發出基音時，管子正中央是？',['位移波節（壓力波腹）','位移波腹（壓力波節）','位移與壓力都是波腹','位移與壓力都是波節'],'開管兩端為位移波腹，基音時中央是位移波節；位移波節正是壓力變化最大的地方。'],
+['sw','弦振動發出聲音，弦上的波與空氣中的聲波，相同的是？',['頻率','波長','波速','振幅'],'空氣被弦帶著振動，頻率相同；但兩者波速不同，所以波長也不同。'],
+['dop','救護車鳴笛向你駛來、經過、再離去，你聽到的音調？',['先高後低','先低後高','一直不變','越來越高'],'靠近時 f′ > f，遠離時 f′ < f，經過瞬間突然變低。'],
+['dop','聲源靜止，你朝聲源跑過去，下列何者不變？',['空氣中聲波的波長','你聽到的頻率','你每秒碰到的波峰數','聲波相對於你的速度'],'觀察者移動不會改變空氣中的波長，改變的是相對速度與接收波峰的速率。'],
+['dop','聲源向你靠近時你聽到頻率變高，原因是？',['前方的波長被壓縮變短','聲速變快','聲源振動頻率真的變高','空氣溫度升高'],'聲源追著自己發出的波前進，前方 λ′ = (v − vₛ)/f，聲速不變，所以 f′ = v/λ′ 變大。'],
+['dop','飛機速度超過聲速時會產生？',['震波（音爆）','拍','駐波','回聲'],'vₛ > v 時，波前疊加成圓錐形震波，掃過地面時聽到音爆。'],
+['dop','聲源以 u 靠近靜止觀察者，和觀察者以 u 靠近靜止聲源（u < v），聽到的頻率？',['聲源移動的情況較高','觀察者移動的情況較高','兩者相同','無法比較'],'v/(v−u) 與 (v+u)/v 比較：v² > v² − u²，所以聲源移動時較高。'],
+];
+
+const gens=[
+()=>{const T=pick([10,15,20,25,30,35]),v=331+.6*T;return['speed',`氣溫 ${T}°C 時，空氣中的聲速約為多少？`,num(v,[331-.6*T,331+6*T,331+T],'m/s'),`v ≈ 331 + 0.6T = 331 + 0.6 × ${T} = ${fm(v)} m/s`]},
+()=>{const f=pick([170,340,425,680,850,1700]),l=340/f;return['speed',`頻率 ${f} Hz 的聲波在空氣中（聲速 340 m/s）的波長為？`,num(l,[l*2,l/2,f/340],'m'),`λ = v / f = 340 / ${f} = ${fm(l)} m`]},
+()=>{const f=pick([250,500,750,1000]),l=1500/f;return['speed',`頻率 ${f} Hz 的聲波由空氣（340 m/s）進入水中（1500 m/s），在水中的波長為？`,num(l,[340/f,l*2,l/2],'m'),`頻率不變，λ水 = 1500 / ${f} = ${fm(l)} m`]},
+()=>{const t=pick([.4,.5,.8,1,1.2,2,3]),d=340*t/2;return['phen',`對著山壁大喊，${t} 秒後聽到回聲，人與山壁相距多遠？（聲速 340 m/s）`,num(d,[340*t,d/2,340/t],'m'),`聲音來回一趟：2d = vt → d = 340 × ${t} / 2 = ${fm(d)} m`]},
+()=>{const k=R(1,5);return['traits',`聲音強度變為原來的 10${sup(k)} 倍，聲強級增加多少？`,num(10*k,[k,20*k,10**k],'dB'),`Δβ = 10 log(10${sup(k)}) = 10 × ${k} = ${10*k} dB`]},
+()=>{const m=R(2,8),b=10*(12-m);return['traits',`強度為 10${sup(-m)} W/m² 的聲音，聲強級是多少？（I₀ = 10⁻¹² W/m²）`,num(b,[10*m,20*(12-m),12-m],'dB'),`β = 10 log(10${sup(-m)} / 10⁻¹²) = 10 × ${12-m} = ${b} dB`]},
+()=>{const n=pick([2,3,4,10]);return['traits',`點聲源發聲，距離變為原來的 ${n} 倍，聲音強度變為原來的？`,[`1/${n*n} 倍`,`1/${n} 倍`,`${n*n} 倍`,`1/${n**3} 倍`],`I = P / 4πr²，I ∝ 1/r²，所以變為 1/${n}² = 1/${n*n} 倍`]},
+()=>{const f=pick([256,440,512]),d=R(2,7),g=f+d*pick([1,-1]);return['phen',`兩支音叉頻率分別為 ${f} Hz 與 ${g} Hz，同時敲響，每秒聽到幾次拍？`,num(d,[2*d,(f+g)/2,f+g],'次'),`f拍 = |${f} − ${g}| = ${d} 次/秒`]},
+()=>{const f=pick([256,440,512]),d=R(2,6),dn=Math.random()<.5,B=dn?f-d:f+d;return['phen',`音叉 A 為 ${f} Hz，與音叉 B 同時敲響每秒 ${d} 次拍。在 A 上黏少許蠟後，拍頻變${dn?'小':'大'}，B 的頻率為？`,num(B,[dn?f+d:f-d,f,dn?f-2*d:f+2*d],'Hz'),`B 為 ${f-d} 或 ${f+d} Hz。黏蠟使 A 頻率降低；拍頻變${dn?'小，表示 A 往下更接近 B，故 B 較低':'大，表示 A 往下更遠離 B，故 B 較高'}：B = ${B} Hz`]},
+()=>{const f=pick([340,680,850,1700]),l=340/f,m=R(1,6),D=m*l/2,good=m%2===0;return['phen',`兩個同相喇叭發出 ${f} Hz 的聲音（聲速 340 m/s），某點到兩喇叭的距離差為 ${fm(D)} m，該點為？`,good?['建設性干涉（聲音加強）','破壞性干涉（聲音減弱）','強度與單一喇叭相同','無法判斷']:['破壞性干涉（聲音減弱）','建設性干涉（聲音加強）','強度與單一喇叭相同','無法判斷'],`λ = 340 / ${f} = ${fm(l)} m，Δ / λ = ${fm(m/2)}，${good?'為整數 → 加強':'為半整數 → 減弱'}`]},
+()=>{const L=pick([.5,.6,.8,1]),v=pick([240,300,360,400]),n=R(1,4),f=n*v/(2*L);return['sw',`長 ${L} m、兩端固定的弦，弦上波速 ${v} m/s。形成 ${n} 個「圈」（${n} 個半波長）的駐波時，頻率為？`,num(f,[n*v/(4*L),n*v/L,n>1?v/(2*L):f*3],'Hz'),`L = nλ/2 → λ = ${fm(2*L/n)} m，f = v/λ = ${n} × ${v} / (2 × ${L}) = ${fm(f)} Hz`]},
+()=>{const c=pick([['4','2',['4','16','1/2']],['9','3',['9','81','1/3']],['1/4','1/2',['1/4','2','1/16']]]);return['sw',`弦長與線密度不變，把張力變為原來的 ${c[0]} 倍，基音頻率變為原來的？`,[c[1]+' 倍',...c[2].map(s=>s+' 倍')],`f = v/2L，v = √(T/μ) → f ∝ √T，√(${c[0]}) = ${c[1]}`]},
+()=>{const T=pick([36,64,100,144]),v=Math.sqrt(T/.01);return['sw',`弦的張力 ${T} N、線密度 0.01 kg/m，弦上的波速為？`,num(v,[T/.01,Math.sqrt(T),Math.sqrt(T*.01)*10],'m/s'),`v = √(T/μ) = √(${T} / 0.01) = ${v} m/s`]},
+()=>{const L=pick([.25,.34,.5,.85,1,1.7]),n=R(1,3),f=n*340/(2*L);return['sw',`長 ${L} m 的開管（兩端開口），第 ${n} 諧音（${n} 倍基音）的頻率為？（聲速 340 m/s）`,num(f,[n*340/(4*L),(2*n-1)*340/(4*L),n*340/L],'Hz'),`開管 fₙ = n v / 2L = ${n} × 340 / (2 × ${L}) = ${fm(f)} Hz`]},
+()=>{const L=pick([.17,.25,.34,.5,.85]),k=R(1,3),m=2*k-1,f=m*340/(4*L);return['sw',`長 ${L} m 的閉管（一端封閉），可共鳴的頻率中第 ${k} 低的是？（聲速 340 m/s）`,num(f,[k*340/(4*L),m*340/(2*L),k*340/(2*L)],'Hz'),`閉管只有奇數倍：f = (2n−1) v / 4L，第 ${k} 低為 ${m} 倍基音：${m} × 340 / (4 × ${L}) = ${fm(f)} Hz`]},
+()=>{const f1=pick([100,200,250,340,500]),bad=pick([2,4,6]),wr=shuffle([1,3,5,7,9]).slice(0,3);return['sw',`某閉管的基音為 ${f1} Hz，下列哪個頻率「不可能」使它共鳴？`,[`${bad*f1} Hz`,...wr.map(m=>`${m*f1} Hz`)],`閉管只能出現基音的奇數倍（1、3、5…倍），${bad*f1} Hz 是 ${bad} 倍，不可能`]},
+()=>{const f=pick([425,500,512,680]),v=pick([340,344,346]),l=v/f,L1=Math.round((l/4-.008)*1000)/10,L2=Math.round((l/4-.008+l/2)*1000)/10,dL=(L2-L1)/100,ans=Math.round(2*f*dL);
+ return['sw',`共鳴管實驗中，以 ${f} Hz 的音叉，測得相鄰兩次共鳴時空氣柱長度分別為 ${L1} cm 與 ${L2} cm，聲速約為？`,num(ans,[Math.round(4*f*L1/100),Math.round(f*dL),Math.round(4*f*dL)],'m/s'),`L₂ − L₁ = λ/2 = ${fm(L2-L1)} cm → λ = ${fm(2*(L2-L1))} cm\nv = fλ = ${f} × ${fm(2*dL)} ≈ ${ans} m/s\n（用 4fL₁ 會因端點修正而偏小）`]},
+()=>{const vs=pick([17,20,34,40,68]),f=pick([500,600,800,1000]),ap=Math.random()<.5,r=ap?f*340/(340-vs):f*340/(340+vs);
+ return['dop',`聲源以 ${vs} m/s 的速率${ap?'靠近':'遠離'}靜止的你，聲源頻率 ${f} Hz，你聽到的頻率約為？（聲速 340 m/s）`,num(Math.round(r),[Math.round(ap?f*340/(340+vs):f*340/(340-vs)),Math.round(ap?f*(340+vs)/340:f*(340-vs)/340),f],'Hz'),`聲源移動：f′ = f · v / (v ${ap?'−':'+'} vₛ) = ${f} × 340 / ${ap?340-vs:340+vs} ≈ ${Math.round(r)} Hz`]},
+()=>{const vo=pick([17,20,34,40,68]),f=pick([500,600,800,1000]),ap=Math.random()<.5,r=ap?f*(340+vo)/340:f*(340-vo)/340;
+ return['dop',`聲源靜止，頻率 ${f} Hz。你以 ${vo} m/s ${ap?'朝它':'背離它'}跑，聽到的頻率約為？（聲速 340 m/s）`,num(Math.round(r),[Math.round(ap?f*(340-vo)/340:f*(340+vo)/340),Math.round(ap?f*340/(340-vo):f*340/(340+vo)),f],'Hz'),`觀察者移動：f′ = f · (v ${ap?'+':'−'} v₀) / v = ${f} × ${ap?340+vo:340-vo} / 340 ≈ ${Math.round(r)} Hz`]},
+()=>{const vs=pick([20,34,40,68,85]),f=pick([340,500,680,850]),l=(340-vs)/f;return['dop',`聲源頻率 ${f} Hz，以 ${vs} m/s 朝你移動，你前方空氣中的聲波波長為？（聲速 340 m/s）`,num(l,[340/f,(340+vs)/f,340/(f+vs)],'m'),`前方波長被壓縮：λ′ = (v − vₛ) / f = ${340-vs} / ${f} = ${fm(l)} m`]},
+];
+
+function makeQ(t){
+ const pool=[...bank.filter(b=>t.includes(b[0])).map(b=>()=>b),...gens.map(g=>g)];
+ // try until topic matches (generators carry their topic)
+ for(let i=0;i<60;i++){const g=pick(pool)();if(!t.includes(g[0]))continue;const idx=shuffle([0,1,2,3].slice(0,g[2].length));return{t:g[0],q:g[1],c:idx.map(j=>g[2][j]),a:idx.indexOf(0),e:g[3]}}
+}
+function makeSet(t,n){const out=[],seen=new Set();let guard=0;while(out.length<n&&guard++<n*20){const q=makeQ(t);if(!q||seen.has(q.q))continue;seen.add(q.q);out.push(q)}return out}
+
+let S={sel:Object.keys(TOP),n:10,list:[],i:0,pick:null,score:0,wrong:[],done:false};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let stats=load('sw-stats',{}),lastWrong=load('sw-wrong',[]);
+
+function topicsUI(){$('qtopics').innerHTML=Object.entries(TOP).map(([k,n])=>`<button type="button" data-t="${k}" aria-pressed="${S.sel.includes(k)}">${n}</button>`).join('')}
+$('qtopics').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.t;
+ S.sel=S.sel.includes(k)?S.sel.filter(x=>x!==k):[...S.sel,k];if(!S.sel.length)S.sel=[k];topicsUI()});
+function start(list){S.list=list.map(({ok,...q})=>q);S.i=0;S.pick=null;S.score=0;S.wrong=[];S.done=false;render()}
+$('qstart').addEventListener('click',()=>{S.n=+$('qn').value;start(makeSet(S.sel,S.n));$('qbox').scrollIntoView({block:'start'})});
+$('qwrong').addEventListener('click',()=>{if(!lastWrong.length){$('qbox').innerHTML='<p>目前沒有錯題紀錄，先做一輪吧。</p>';return}start(shuffle(lastWrong.slice()).map(q=>({...q})));$('qbox').scrollIntoView({block:'start'})});
+$('qreset').addEventListener('click',()=>{stats={};lastWrong=[];save('sw-stats',stats);save('sw-wrong',lastWrong);statsUI()});
+document.querySelectorAll('.go').forEach(b=>b.addEventListener('click',()=>{S.sel=[b.dataset.t];topicsUI();S.n=+$('qn').value;start(makeSet(S.sel,S.n));$('quiz').scrollIntoView({block:'start'})}));
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function answer(k){if(S.done||S.pick!==null)return;const q=S.list[S.i];S.pick=k;const ok=k===q.a;q.ok=ok;if(ok)S.score++;else S.wrong.push(q);
+ const st=stats[q.t]||(stats[q.t]={c:0,n:0});st.n++;if(ok)st.c++;save('sw-stats',stats);render();statsUI()}
+function next(){if(S.pick===null)return;if(S.i<S.list.length-1){S.i++;S.pick=null}else{S.done=true;lastWrong=S.wrong.slice();save('sw-wrong',lastWrong)}render();const b=$('qbox').querySelector('.ch button,#qagain');b&&b.focus({preventScroll:true})}
+
+function render(){const box=$('qbox');
+ if(!S.list.length){box.innerHTML='<p>選好主題後按「開始新一輪」。</p>';return}
+ if(S.done){const pct=Math.round(S.score/S.list.length*100);const by={};S.list.forEach(q=>{by[q.t]=by[q.t]||{c:0,n:0};by[q.t].n++});S.list.forEach(q=>{if(q.ok)by[q.t].c++});
+  box.innerHTML=`<div class="big">${S.score} / ${S.list.length}</div><p>正確率 ${pct}%。${pct>=90?'這單元你已經可以了，去刷模擬考吧。':pct>=70?'大致掌握，把錯題的解析看完再練一輪。':'建議回到上面對應章節看重點和實驗，再按「只練錯題」。'}</p>
+  <div class="bars">${Object.entries(by).map(([k,v])=>`<div class="bar"><span>${TOP[k]}</span><i style="width:${v.c/v.n*100}%"${v.c/v.n<.7?' class="hot"':''}></i><span>${v.c}/${v.n}</span></div>`).join('')}</div>
+  <div class="qnav"><button id="qagain" class="pri" type="button">再來一輪</button>${S.wrong.length?'<button id="qrew" type="button">只練這輪錯題</button>':''}</div>
+  ${S.wrong.length?'<h3>錯題回顧</h3>'+S.wrong.map(q=>`<div class="rev"><p><b>${esc(q.q)}</b></p><p>正解：${esc(q.c[q.a])}</p><p class="small">${esc(q.e)}</p></div>`).join(''):''}`;
+  $('qagain').onclick=()=>start(makeSet(S.sel,S.n));if($('qrew'))$('qrew').onclick=()=>start(shuffle(S.wrong.slice()));return}
+ const q=S.list[S.i],ans=S.pick!==null;
+ box.innerHTML=`<div class="prog"><i style="width:${(S.i+(ans?1:0))/S.list.length*100}%"></i></div>
+ <div class="qmeta"><span>第 ${S.i+1} / ${S.list.length} 題 · ${TOP[q.t]}</span><span>答對 ${S.score}</span></div>
+ <div class="qtext">${esc(q.q)}</div>
+ <div class="ch">${q.c.map((c,k)=>`<button type="button" data-k="${k}" ${ans?'disabled':''} class="${ans&&k===q.a?'right':ans&&k===S.pick?'wrong':''}"><span>${'ABCD'[k]}</span><span>${esc(c)}</span></button>`).join('')}</div>
+ ${ans?`<div class="exp">${S.pick===q.a?'<b class="ok">答對了！</b>':'<b class="no">答錯了，正解是 '+'ABCD'[q.a]+'。</b>'}\n${esc(q.e)}</div><div class="qnav"><button id="qnext" class="pri" type="button">${S.i<S.list.length-1?'下一題':'看結果'}</button></div>`:''}`;
+ box.querySelectorAll('.ch button').forEach(b=>b.onclick=()=>answer(+b.dataset.k));
+ if($('qnext'))$('qnext').onclick=next}
+
+addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;const r=$('qbox').getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;
+ if(/^[1-4]$/.test(e.key)&&S.list.length&&!S.done){answer(+e.key-1)}else if(e.key==='Enter'&&S.pick!==null&&!S.done&&!e.target.closest('button')){next()}});
+
+function statsUI(){const ks=Object.keys(TOP);const has=ks.some(k=>stats[k]&&stats[k].n);
+ $('qstats').innerHTML=has?ks.map(k=>{const s=stats[k]||{c:0,n:0};const p=s.n?s.c/s.n:0;return`<div class="bar"><span>${TOP[k]}</span><i style="width:${s.n?Math.max(2,p*100):0}%"${s.n&&p<.7?' class="lo"':''}></i><span>${s.n?Math.round(p*100)+'%':'—'}</span></div>`}).join(''):'<p class="small">還沒有作答紀錄。黃色長條代表正確率低於 70%，優先複習。</p>'}
+
+/* ---------- boot + hot state ---------- */
+const ids=['hf','ha','tt','b1','b2','swl','swv','dv','qn'];
+function boot(d){d=d||{};
+ if(d.inp)ids.forEach(i=>{if(d.inp[i]!=null)$(i).value=d.inp[i]});
+ if(d.sw){swT=d.sw[0];swN=d.sw[1]}if(d.tim!=null)timSel=d.tim;
+ [...$('swt').children].forEach(c=>c.setAttribute('aria-pressed',c.dataset.k===swT));[...$('tims').children].forEach((c,i)=>c.setAttribute('aria-pressed',i===timSel));
+ if(d.S&&d.S.list)S=d.S;else{S.n=+$('qn').value;S.list=makeSet(S.sel,S.n)}
+ topicsUI();swButtons();heroRead();speedRead();beatRead();swRead();dopRead();render();statsUI();
+ Object.keys(draws).forEach(id=>draws[id](.6));requestAnimationFrame(frame)}
+window.claude?.hot?.snapshot(()=>({inp:Object.fromEntries(ids.map(i=>[i,$(i).value])),sw:[swT,swN],tim:timSel,S}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
