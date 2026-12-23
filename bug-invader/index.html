@@ -350,9 +350,9 @@ class Boss{
   shoot(a,s){G.bb.push({x:this.x,y:this.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:300,t:0});}
   update(tx,ty){
     const ph=this.phase;this.angle+=ph<3?3:5;if(this.flash>0)this.flash--;
-    // Python 版每幀移動兩次且第一次不看牆；這裡速度相同，但會被牆擋住
-    const v=2*BOSS_SPEED*(ph===1?1.6:ph===2?1.4:3.2),dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy);
-    if(d>80)moveW(this,dx/d*v,dy/d*v,G.walls);
+    // 與 Python 版相同：每幀走兩步，第一步無視牆壁，所以 Boss 能穿牆，在牆裡時速度減半
+    const v=BOSS_SPEED*(ph===1?1.6:ph===2?1.4:3.2),dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy);
+    if(d>80){this.x+=dx/d*v;this.y+=dy/d*v;moveW(this,dx/d*v,dy/d*v,G.walls);}
     keepIn(this,this.size/2);
     if(--this.sum<=0){
       if(ph<3){this.sum=300;this.summon(ph===1?'chaser':'flanker');}
