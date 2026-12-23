@@ -40,8 +40,8 @@ const CD_DASH=180, CD_EMP=360, CD_LURE=240, DASH_DIST=240, EMP_RADIUS=160, EMP_S
 const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_SPD=6;
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
-const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=180;
-const VERSION='1.3';                            // 改版時要和 version.txt 一起改
+const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
+const VERSION='1.4';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
@@ -179,7 +179,7 @@ function genWalls(){
     const len=rint(80,180),hz=Math.random()<.5,w=hz?len:WALL_W,h=hz?WALL_W:len;
     const r=new Wall(rint(60,WW-60-w),rint(60,WH-60-h),w,h);
     if(dist(r.x+w/2,r.y+h/2,WW/2,WH/2)<120||hit(r,{x:WW/2,y:WH/2,w:1,h:1}))continue;
-    if(ws.some(q=>hit({x:r.x-5,y:r.y-5,w:w+10,h:h+10},q)))continue;
+    if(ws.some(q=>hit({x:r.x-32,y:r.y-32,w:w+64,h:h+64},q)))continue;      // 縫隙要讓最大的敵人也過得去，否則會卡在兩面牆之間
     ws.push(r);}
   return ws;}
 function pushOut(e,ws){const h=e.size/2;
@@ -349,7 +349,7 @@ class Boss{
   hurt(shieldDmg,bodyDmg){if(this.shield){this.sh=Math.max(0,this.sh-shieldDmg);this.flash=8;}else{this.hp=Math.max(0,this.hp-bodyDmg);this.flash=10;}}
   summon(kind){for(let i=0;i<2;i++){const[x,y]=safePos(this.x,this.y,150,420);G.portals.push({x,y,kind,t:30,a:0});}}
   shoot(a,s){G.bb.push({x:this.x,y:this.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:300,t:0});}
-  // 撞到玩家：反彈、當機 3 秒，再重新啟動
+  // 撞到玩家：反彈、當機 2 秒，再重新啟動
   bump(p){if(this.rest>0)return;const d=dist(this.x,this.y,p.x,p.y)||1;this.rest=BOSS_REST;this.kx=(this.x-p.x)/d*9;this.ky=(this.y-p.y)/d*9;
     SFX.play('boss_crash');burst((this.x+p.x)/2,(this.y+p.y)/2,WHITE,14,3,9,12,26,3);burst(this.x,this.y,RED,22,2,9,16,34,4);}
   update(tx,ty){
