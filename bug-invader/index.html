@@ -36,7 +36,7 @@ const BLACK=[0,0,0], DARK_BG=[8,12,8], GREEN=[0,255,70], GREEN_DIM=[0,120,40], G
 const PLAYER_SIZE=18, PLAYER_SPEED=2.8, SPRINT_MUL=1.75, PLAYER_HP=3, HIT_INVULN=90;
 const FILE_SIZE=14, FILE_COUNT=16;
 const ENEMY_BASE_SPEED=.7, ENEMY_SPEED_SCALE=.0009, ENEMY_MAX_SPEED=2.4;
-const CD_DASH=180, CD_EMP=360, CD_LURE=240, DASH_DIST=100, EMP_RADIUS=160, EMP_STUN=150;
+const CD_DASH=180, CD_EMP=360, CD_LURE=240, DASH_DIST=240, EMP_RADIUS=160, EMP_STUN=150;
 const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_SPD=6;
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
@@ -304,7 +304,7 @@ function newGame(mode){
 // ───────────── 技能 ─────────────
 function dash(dx=G.p.dx,dy=G.p.dy){const p=G.p;if(p.dashCd)return;
   const o={x:p.x,y:p.y};p.x+=dx*DASH_DIST;p.y+=dy*DASH_DIST;keepIn(p,9);
-  p.dashTrail=[.2,.4,.6,.8].map(t=>[o.x+(p.x-o.x)*t,o.y+(p.y-o.y)*t]);
+  p.dashTrail=Array.from({length:9},(_,i)=>[o.x+(p.x-o.x)*(i+1)/10,o.y+(p.y-o.y)*(i+1)/10]);burst(o.x,o.y,CYAN,12,1,5,10,22);
   p.dashCd=CD_DASH;p.dashF=12;burst(p.x,p.y,CYAN,20,3,10,15,35,4);SFX.play('dash');}
 function emp(){const p=G.p;if(p.empCd)return;p.empCd=CD_EMP;p.empR=0;p.empA=220;SFX.play('emp');burst(p.x,p.y,CYAN,22,3,10,20,40);
   for(const e of G.enemies)if(dist(p.x,p.y,e.x,e.y)<=EMP_RADIUS)e.stun=EMP_STUN;}
@@ -472,7 +472,7 @@ function drawPortal(o){const k=o.t/30,r=40*k,c=PORTAL[o.kind];if(r<2)return;
   for(const q of ngon(o.x,o.y,r,3,o.a))line(dim(c,k),o.x,o.y,q[0],q[1]);circle(WHITE,o.x,o.y,Math.max(2,4*k));}
 function drawBB(b){const a=b.l/300,p=.6+.4*Math.sin(b.t*.3),c=[255,80*a,80*a];circle(c,b.x,b.y,11*p,0,50*a*p/255);circle(c,b.x,b.y,5);circle(WHITE,b.x,b.y,5,1);}
 function drawPlayer(p,tick){const{x,y,size}=p,d=p.dashF>0;
-  p.dashTrail.forEach(([i,j],n)=>{const a=(n+1)/4;poly(dim(CYAN,a*.6),ngon(i,j,Math.max(3,size*.55*a),4,0));});
+  p.dashTrail.forEach(([i,j],n)=>{const a=(n+1)/p.dashTrail.length;poly(dim(CYAN,a*.6),ngon(i,j,Math.max(3,size*.55*a),4,0));});
   p.trail.forEach(([i,j],n)=>{const a=(n+1)/p.trail.length,s=Math.max(2,size*.35*a);
     rect(dim(p.sprint?ORANGE:p.speedT>0?YELLOW:GREEN,a*.45),i-s/2,j-s/2,s,s);});
   if(p.empR>0)circle(CYAN,x,y,p.empR,3,p.empA/255);
@@ -594,8 +594,8 @@ function drawAim(){const p=G.p,a=aimPoint();
   line(c,a.x-r,a.y,a.x+r,a.y,1,120/255);line(c,a.x,a.y-r,a.x,a.y+r,1,120/255);circle(c,a.x,a.y,r+3,1,(c===RED?170:80)/255);}
 
 // ───────────── 介面元件 ─────────────
-function button(x,y,w,h,label,c,fn){ui.push({x,y,w,h,fn});const on=uiPress&&uiPress.x===x&&uiPress.y===y;
-  rect(GREEN_DARK,x,y,w,h,0,4,on?.95:.5);corner(x,y,w,h,c,10);text(label,17,c,x+w/2,y+h/2-9,.5);}
+function button(x,y,w,h,label,c,fn,size=17){ui.push({x,y,w,h,fn});const on=uiPress&&uiPress.x===x&&uiPress.y===y;
+  rect(GREEN_DARK,x,y,w,h,0,4,on?.95:.5);corner(x,y,w,h,c,10);text(label,size,c,x+w/2,y+h/2-size*.53,.5);}
 function volume(x,y,w,label,key,s=13){const v=SFX[key],c=slider===key?CYAN:[110,110,110],h=14;
   ui.push({x:x-14,y:y-12,w:w+28,h:h+24,slider:key,sx:x,sw:w});
   text(label,s,c,x-8,y,1);rect(GRAY_DARK,x,y,w,h,0,4);rect(c,x,y,w*v,h,0,4);rect(c,x,y,w,h,1,4);
@@ -625,7 +625,7 @@ function drawPlay(){
     text('PAUSED',26,WHITE,cx,cy-138,.5);text({challenge:'CHALLENGE',endless:'ENDLESS+'}[G.mode]||'ENDLESS',13,CYAN,cx,cy-106,.5);rect(BLACK,cx-200,cy-84,400,112,0,6,.55);rect(GRAY,cx-200,cy-84,400,112,1,6);
     volume(cx-95,cy-60,200,'BGM VOL','bgmVol');volume(cx-95,cy-14,200,'SFX VOL','sfxVol');
     button(cx-200,cy+52,190,54,'[ RESUME ]',GREEN,()=>{G.paused=false;G.resume=180;});
-    button(cx+10,cy+52,190,54,'[ TITLE ]',[150,150,150],toTitle);
+    button(cx+10,cy+52,190,54,'[ TITLE ]',[150,150,150],toTitle);fullButton(cx-75,cy+122);fullNote(cy+176);
   }else{
     if(touchUI)drawPads();
     if(G.resume>=0){rect(BLACK,0,0,W,H,0,0,160/255);text(String(Math.floor(G.resume/60)+1),40,GREEN,cx,cy-46,.5);text('Resuming...',13,GREEN_DIM,cx,cy+10,.5);}
@@ -655,7 +655,7 @@ const HELP_K=[['WASD','Move'],['SHIFT','Overclock Sprint'],['LMB','Laser'],['RMB
 const THREATS=[['CHASER',4,0,'HP 3  Direct Chase'],['FLANKER',3,-90,'HP 5  Flank Attack'],['RUSHER',6,0,'HP 8  Breaks Walls']];
 let sel=0,typed=0,sceneT=0,scene='title',starting=0,noise=null;
 const dust=Array.from({length:80},()=>({x:Math.random(),y:rnd(0,H),v:rnd(.4,1.4),a:rnd(30,160)/255,s:pick([1,1,2])}));
-function choose(i){if(starting)return;sel=i;starting=14;SFX.play('menu_select');goFull();}
+function choose(i){if(starting)return;sel=i;starting=14;SFX.play('menu_select');if(touchUI)wantFull='auto';}
 function stepTitle(){sceneT++;typed=Math.min(11,Math.floor(sceneT/4));
   for(const d of dust){d.y+=d.v;if(d.y>H){d.y=0;d.x=Math.random();}}
   noise=Math.random()<.03?{x:rnd(0,W-300),y:rnd(0,H),w:rnd(60,300),a:rnd(15,50)/255}:null;
@@ -689,6 +689,7 @@ function drawTitle(){const t=sceneT,cx=W/2,cy=143,pulse=.65+.35*Math.sin(t*.045)
     text((on&&(starting?t%6<3:Math.floor(t/20)%2===0)?'>> ':'   ')+l+'   ',20,on?GREEN:[140,140,140],cx,y+(b?8:14),.5);
     text(d,13,on?[0,150,50]:[105,105,105],cx,y+(b?34:42),.5);if(b)text(`BEST ${String(b).padStart(5,'0')}`,13,on?YELLOW:[120,105,30],cx,y+53,.5);});
   text(touchUI?'[ TAP ]  Select a mode to start':'[ UP / DOWN ]  Select      [ ENTER ]  Confirm',13,[110,110,110],cx,H-44,.5);
+  fullButton(W-166,14);fullNote(H-64);
   text('BUG INVADER  v3 MOBILE  |  2026',13,[80,80,80],cx,H-22,.5);}
 
 // ───────────── 版面：直拿手機時自動把畫面轉成橫向 ─────────────
@@ -703,9 +704,17 @@ function layout(){
   g.setTransform(cv.width/W,0,0,cv.height/H,0,0);curFont=0;}
 function pos(e){const r=document.getElementById('box').getBoundingClientRect(),x=e.clientX-r.left-bw/2,y=e.clientY-r.top-bh/2;
   return rot?{x:y/scale+W/2,y:-x/scale+H/2}:{x:x/scale+W/2,y:y/scale+H/2};}
-function goFull(){if(!touchUI)return;const d=document.documentElement;
-  try{const p=!document.fullscreenElement&&d.requestFullscreen&&d.requestFullscreen({navigationUI:'hide'});
-    if(p)p.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});}catch{}}
+// 全螢幕必須由使用者的點擊觸發；嵌在別的 App 或頁面裡時，外層可能不允許
+let wantFull='',fullMsg=0;
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const installed=matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches||navigator.standalone===true;
+function goFull(explicit){const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen,no=()=>{if(explicit)fullMsg=240;};
+  if(isFull()){if(explicit)(document.exitFullscreen||document.webkitExitFullscreen).call(document);return;}
+  if(!f||installed){no();return;}
+  try{const p=f.call(d,{navigationUI:'hide'});
+    if(p&&p.then)p.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}),no);}catch{no();}}
+function fullButton(x,y){if(installed)return;button(x,y,150,44,isFull()?'[ EXIT FULL ]':'[ FULLSCREEN ]',CYAN,()=>{wantFull='button';},14);}
+function fullNote(y){if(fullMsg>0)text('FULLSCREEN IS BLOCKED IN THIS APP - OPEN IN A BROWSER',13,ORANGE,W/2,y,.5);}
 
 // ───────────── 輸入事件 ─────────────
 function releaseAll(){stick.id=fireId=held.id=null;stick.dx=stick.dy=stick.hold=0;stick.run=false;mouse.down=false;keys.clear();}
@@ -741,6 +750,7 @@ function up(e,cancel){SFX.unlock();
   if(e.pointerType==='mouse')mouse.down=false;
   if(e.pointerId===held.id){if(!cancel&&scene==='play'&&!G.paused&&!G.end&&G.resume<0)release();else held.id=null;}}
 cv.addEventListener('pointerup',e=>up(e,false));cv.addEventListener('pointercancel',e=>up(e,true));
+cv.addEventListener('click',()=>{const w=wantFull;wantFull='';if(w)goFull(w==='button');});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 addEventListener('keydown',e=>{if(e.metaKey||e.altKey)return;const c=e.code;
@@ -759,6 +769,7 @@ addEventListener('resize',layout);new ResizeObserver(layout).observe(document.ge
 
 // ───────────── 主迴圈：固定每秒 60 次更新，120Hz 螢幕不會變快 ─────────────
 function tick(){
+  if(fullMsg>0)fullMsg--;
   if(scene==='title'){stepTitle();return;}
   sceneT++;
   if(scene!=='play'||G.paused)return;
@@ -770,6 +781,9 @@ let last=0,acc=0;
 function frame(now){requestAnimationFrame(frame);acc+=Math.min(100,now-last);last=now;let n=0;
   while(acc>=1000/FPS-.5&&n<6){tick();acc-=1000/FPS;n++;}
   if(n)draw();}
+// 直接開啟（非嵌入）時可「加到主畫面」，之後以全螢幕橫向啟動
+if(window.self===window.top)for(const[rel,href]of[['manifest','manifest.json'],['apple-touch-icon','icon-192.png']]){
+  const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l);}
 SFX.want='title';layout();
 (document.fonts?document.fonts.load('700 20px Bug').catch(()=>{}):Promise.resolve()).then(()=>{curFont=0;requestAnimationFrame(t=>{last=t;frame(t);});});
 }
