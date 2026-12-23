@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bug Invader</title>
-<meta name="claude:search" content="Bug Invader is a top-down arcade survival shooter for phones, played in landscape with a virtual stick and skill buttons. The player is a small green bug inside a computer, eating files and dodging or shooting antivirus enemies in waves, with a boss every ten waves. Neon green and cyan shapes on a dark terminal grid, with three modes, power-ups and synthesised music.">
+<meta name="claude:search" content="Bug Invader is a top-down arcade survival shooter for phones, played in landscape with a virtual stick and skill buttons. The player is a small green bug on a large scrolling map inside a computer, eating files and dodging or shooting antivirus enemies in waves, with a boss every ten waves. Neon green and cyan shapes on a dark terminal grid, with three modes, power-ups and synthesised music.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#080c08">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,24 +23,26 @@ canvas{position:absolute;left:50%;top:50%;touch-action:none;outline:0}
 'use strict';
 {
 // ───────────── 常數（數值沿用 Python 版 v3）─────────────
-let W = 1170;                 // 寬度依手機比例決定（900–1260），高度固定
-const H = 540, HUD_H = 72, FPS = 60, TAU = Math.PI * 2;
+let W = 1170;                 // 螢幕（鏡頭）寬度依手機比例決定（900–1260），高度固定
+const H = 540, HUD_H = 50, FPS = 60, TAU = Math.PI * 2;
+const WW = 1920, WH = 1080;    // 地圖大小：等於電腦版在 1920×1080 螢幕上的全畫面，鏡頭跟著主角捲動
+const EX = 250, ET = 90, EB = 210;   // 鏡頭可超出地圖邊界的距離，讓主角在邊緣時不會被拇指蓋住
 
 const BLACK=[0,0,0], DARK_BG=[8,12,8], GREEN=[0,255,70], GREEN_DIM=[0,120,40], GREEN_DARK=[0,40,15],
       CYAN=[0,230,255], CYAN_DIM=[0,90,110], RED=[255,50,50], YELLOW=[255,220,0], WHITE=[255,255,255],
       GRAY=[80,80,80], GRAY_DARK=[25,25,25], ORANGE=[255,140,0], PURPLE=[180,80,255], PINK=[255,80,180],
       E_RED=[220,40,40], E_DARK=[100,10,10];
 
-const PLAYER_SIZE=18, PLAYER_SPEED=4, PLAYER_HP=3, HIT_INVULN=90;
-const FILE_SIZE=14, FILE_COUNT=10;
-const ENEMY_BASE_SPEED=1, ENEMY_SPEED_SCALE=.002, ENEMY_MAX_SPEED=3.5, ENEMY_SPAWN_MIN_DIST=220;
+const PLAYER_SIZE=18, PLAYER_SPEED=2.8, SPRINT_MUL=1.75, PLAYER_HP=3, HIT_INVULN=90;
+const FILE_SIZE=14, FILE_COUNT=16;
+const ENEMY_BASE_SPEED=.7, ENEMY_SPEED_SCALE=.0009, ENEMY_MAX_SPEED=2.4;
 const CD_DASH=180, CD_EMP=360, CD_LURE=240, DASH_DIST=100, EMP_RADIUS=160, EMP_STUN=150;
-const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=5, LURE_REPEL_SPD=8;
+const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_SPD=6;
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
-const WAVE_INTERVAL=1200, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.8, BB_SPD=4.5;
+const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.56, BB_SPD=3.2;
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
-const COMBO_WINDOW=180, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
+const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
 const AIM_CONE = 50 * Math.PI/180;   // 移動方向左右各 50° 內的敵人會被鎖定
 const FIRE_CD  = 10;                 // 按住雷射鍵的連射間隔（幀）
@@ -78,9 +80,9 @@ const text=(t,s,c,x,y,al=0,a)=>{setFont(s);g.fillStyle=rgb(c,a);g.fillText(t,x-t
 function corner(x,y,w,h,c,s){g.lineWidth=2;g.strokeStyle=rgb(c);g.beginPath();
   for(const p of[[[x,y+s],[x,y],[x+s,y]],[[x+w-s,y],[x+w,y],[x+w,y+s]],[[x+w,y+h-s],[x+w,y+h],[x+w-s,y+h]],[[x+s,y+h],[x,y+h],[x,y+h-s]]])
     p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke();}
-function grid(tick,top){const o=Math.floor(tick/2)%GRID;g.beginPath();
-  for(let x=o-GRID;x<W+GRID;x+=GRID){g.moveTo(x+.5,top);g.lineTo(x+.5,H);}
-  for(let y=top+o;y<H;y+=GRID){g.moveTo(0,y+.5);g.lineTo(W,y+.5);}
+function grid(tick,top,ox=Math.floor(tick/2),oy=ox){const m=v=>((v%GRID)+GRID)%GRID;g.beginPath();
+  for(let x=m(ox);x<W;x+=GRID){g.moveTo(x+.5,top);g.lineTo(x+.5,H);}
+  for(let y=top+m(oy);y<H;y+=GRID){g.moveTo(0,y+.5);g.lineTo(W,y+.5);}
   g.lineWidth=1;g.strokeStyle=rgb(GREEN_DARK);g.stroke();}
 
 // ───────────── 音效（波形公式沿用 SoundManager）─────────────
@@ -155,11 +157,11 @@ class Wall{
 }
 const inWall=(x,y,h,ws)=>{const r=box(x,y,h);return ws.some(w=>hit(r,w));};
 function genWalls(){
-  const count=Math.max(4,Math.floor(W*H/480000*6)),ws=[];
-  for(let n=0;ws.length<count&&n<400;n++){
+  const count=22,ws=[];
+  for(let n=0;ws.length<count&&n<900;n++){
     const len=rint(80,180),hz=Math.random()<.5,w=hz?len:WALL_W,h=hz?WALL_W:len;
-    const r=new Wall(rint(60,W-60-w),rint(HUD_H+40,H-60-h),w,h);
-    if(dist(r.x+w/2,r.y+h/2,W/2,H/2)<120||hit(r,{x:W/2,y:H/2,w:1,h:1}))continue;
+    const r=new Wall(rint(60,WW-60-w),rint(60,WH-60-h),w,h);
+    if(dist(r.x+w/2,r.y+h/2,WW/2,WH/2)<120||hit(r,{x:WW/2,y:WH/2,w:1,h:1}))continue;
     if(ws.some(q=>hit({x:r.x-5,y:r.y-5,w:w+10,h:h+10},q)))continue;
     ws.push(r);}
   return ws;}
@@ -171,11 +173,19 @@ function moveW(e,vx,vy,ws){const h=e.size/2,{x,y}=e,bx=inWall(x+vx,y,h,ws),by=in
   if(!bx)e.x=x+vx;if(!by)e.y=y+vy;
   if(bx&&by){const tx=x+pick([-1.5,1.5]),ty=y+pick([-1.5,1.5]);
     if(!inWall(tx,y,h,ws))e.x=tx;if(!inWall(x,ty,h,ws))e.y=ty;}}
-const keepIn=(e,h)=>{e.x=clamp(e.x,h,W-h);e.y=clamp(e.y,h+HUD_H,H-h);};
-function safePos(ax,ay,ws,min=ENEMY_SPAWN_MIN_DIST){let x,y;
-  for(let i=0;i<200;i++){x=rint(40,W-40);y=rint(40+HUD_H,H-40);
-    if(dist(x,y,ax,ay)>=min&&!inWall(x,y,14,ws))break;}
+const keepIn=(e,h)=>{e.x=clamp(e.x,h,WW-h);e.y=clamp(e.y,h,WH-h);};
+// 在 (ax,ay) 周圍 min–max 的距離內找空位；off=true 時盡量選在鏡頭外
+function safePos(ax,ay,min,max=1e9,off=false,h=14){let x,y;
+  for(let i=0;i<300;i++){x=rint(40,WW-40);y=rint(40,WH-40);const d=dist(x,y,ax,ay);
+    if(d>=min&&d<=max&&!inWall(x,y,h,G.walls)&&!(off&&i<200&&onScreen(x,y,30)))break;}
   return[x,y];}
+// ───────────── 鏡頭 ─────────────
+const cam={x:0,y:0,lx:0,ly:0};
+const onScreen=(x,y,m=0)=>x>cam.x-m&&x<cam.x+W+m&&y>cam.y-m&&y<cam.y+H-HUD_H+m;
+function moveCam(snap,mv){const p=G.p,vh=H-HUD_H;          // 往移動方向多看一點，並平滑跟隨
+  cam.lx+=((mv?p.dx*90:0)-cam.lx)*.035;cam.ly+=((mv?p.dy*60:0)-cam.ly)*.035;if(snap)cam.lx=cam.ly=0;
+  const tx=clamp(p.x+cam.lx-W/2,-EX,WW-W+EX),ty=clamp(p.y+cam.ly-vh/2,-ET,WH-vh+EB),k=snap?1:.16;
+  cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;}
 
 // ───────────── 粒子與浮動文字 ─────────────
 let G=null;                               // 目前這一局
@@ -184,6 +194,7 @@ function burst(x,y,c,n,s0=1,s1=5,l0=15,l1=35,size=3,dir){
     const a=dir===undefined?rnd(0,TAU):dir+rnd(-.4,.4),s=rnd(s0,s1),l=rint(l0,l1);
     G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,c,l,m:l,s:size});}}
 const floatText=(x,y,t,c,s=18)=>G.floats.push({x,y,t,c,s,l:60});
+const banner=(dy,t,c,s=18)=>G.floats.push({x:0,y:H/2+dy,t,c,s,l:90,ui:true});     // 固定在螢幕中央的公告
 
 // ───────────── 敵人 ─────────────
 class Enemy{
@@ -209,7 +220,7 @@ class Enemy{
 }
 class Flanker extends Enemy{
   constructor(x,y,i){super(x,y,i,5,22);this.side=pick([-1,1]);}
-  speed(s){return Math.min(ENEMY_MAX_SPEED+.4,ENEMY_BASE_SPEED+.5+s*ENEMY_SPEED_SCALE);}
+  speed(s){return Math.min(ENEMY_MAX_SPEED+.25,ENEMY_BASE_SPEED+.3+s*ENEMY_SPEED_SCALE);}
   vel(tx,ty,s){const dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy);if(d<1)return[0,0];
     return this.toward(tx-dy/d*70*this.side,ty+dx/d*70*this.side,s,.15);}
   draw(tick){const{x,y}=this,h=this.size/2,c=this.color(),p=ngon(x,y,h,3,this.angle-90);this.base(tick);
@@ -217,7 +228,7 @@ class Flanker extends Enemy{
 }
 class Rusher extends Enemy{
   constructor(x,y,i){super(x,y,i,8,28);Object.assign(this,{cd:0,rush:0,charge:0,vx:0,vy:0,snd:false});}
-  speed(s){return Math.min(ENEMY_MAX_SPEED-.8,ENEMY_BASE_SPEED-.3+s*ENEMY_SPEED_SCALE);}
+  speed(s){return Math.min(ENEMY_MAX_SPEED-.55,ENEMY_BASE_SPEED-.2+s*ENEMY_SPEED_SCALE);}
   update(tx,ty,s,ws){
     if(this.stun>0){this.rush=this.charge=0;super.update(tx,ty,s,ws);return;}
     this.angle+=2;if(this.cd>0)this.cd--;
@@ -225,8 +236,8 @@ class Rusher extends Enemy{
       for(const w of ws)if(hit(this.rect,w)){if(!this.snd){SFX.play('wall_crash');this.snd=true;}w.hit();}
       drop(ws,w=>w.hp>0);
       if(!this.rush)pushOut(this,ws);
-    }else if(this.charge>0){if(!--this.charge){this.rush=22;this.cd=150;this.snd=false;
-        const dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy)||1;this.vx=dx/d*7.5;this.vy=dy/d*7.5;}
+    }else if(this.charge>0){if(!--this.charge){this.rush=30;this.cd=150;this.snd=false;
+        const dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy)||1;this.vx=dx/d*5.5;this.vy=dy/d*5.5;}
     }else if(dist(this.x,this.y,tx,ty)<200&&!this.cd)this.charge=40;
     else{const v=this.vel(tx,ty,s);moveW(this,v[0],v[1],ws);}}
   draw(tick){const{x,y,size}=this,h=size/2,c=this.color();
@@ -241,7 +252,7 @@ function spawnEnemy(){
   if(n>3&&n<=6)k=r<.55?'chaser':'flanker';
   else if(n>6&&n<=9)k=r<.3?'chaser':r<.75?'flanker':'rusher';
   else if(n>9){const q=Math.min(.5,.15+(n-10)*.03);k=r<q?'rusher':r<q+.35?'flanker':'chaser';}
-  G.enemies.push(new KINDS[k](...safePos(G.p.x,G.p.y,G.walls),G.enemies.length));}
+  G.enemies.push(new KINDS[k](...safePos(G.p.x,G.p.y,320,820,true),G.enemies.length));}
 
 // ───────────── Boss：KERNEL PRIME ─────────────
 class Boss{
@@ -250,7 +261,7 @@ class Boss{
   get shield(){return this.sh>0&&this.phase===1;}
   get rect(){return box(this.x,this.y,this.size/2);}
   hurt(shieldDmg,bodyDmg){if(this.shield){this.sh=Math.max(0,this.sh-shieldDmg);this.flash=8;}else{this.hp=Math.max(0,this.hp-bodyDmg);this.flash=10;}}
-  summon(kind){for(let i=0;i<2;i++){const[x,y]=safePos(this.x,this.y,G.walls,180);G.portals.push({x,y,kind,t:30,a:0});}}
+  summon(kind){for(let i=0;i<2;i++){const[x,y]=safePos(this.x,this.y,150,420);G.portals.push({x,y,kind,t:30,a:0});}}
   shoot(a,s){G.bb.push({x:this.x,y:this.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:300,t:0});}
   update(tx,ty){
     const ph=this.phase;this.angle+=ph<3?3:5;if(this.flash>0)this.flash--;
@@ -276,26 +287,23 @@ class Boss{
       g.globalAlpha=160/255;arc(CYAN,x,y,h+28,this.sh/10,3);g.globalAlpha=1;}
     const w=S*2+20,bx=x-w/2,by=y+h+8;rect([60,0,0],bx,by,w,6);rect([255*k,50*(1-k),0],bx,by,w*k,6);rect(WHITE,bx,by,w,6,1);}
 }
-function bossPos(){const m=BOSS_SIZE+20;
-  for(let i=0;i<200;i++){const x=rint(m,W-m),y=rint(m+HUD_H,H-m);
-    if(dist(x,y,G.p.x,G.p.y)>=250&&!inWall(x,y,BOSS_SIZE,G.walls))return[x,y];}
-  return[W-150,HUD_H+150];}
+const bossPos=()=>safePos(G.p.x,G.p.y,320,700,true,BOSS_SIZE);
 
 // ───────────── 新的一局 ─────────────
 const PU=[['SPEED','SPD',YELLOW],['SHIELD','SHD',CYAN],['MAGNET','MAG',PINK]];
 const FILES=[['SYS',CYAN,10],['EXE',YELLOW,15],['DAT',GREEN,10],['DLL',ORANGE,20]];
-const newFile=()=>{const[x,y]=safePos(G.p.x,G.p.y,G.walls),[label,c,score]=pick(FILES);return{x,y,label,c,score,bob:rnd(0,TAU)};};
+const newFile=()=>{const[x,y]=safePos(G.p.x,G.p.y,130),[label,c,score]=pick(FILES);return{x,y,label,c,score,bob:rnd(0,TAU)};};
 function newGame(mode){
   G={mode,score:0,tick:0,paused:false,resume:-1,wave:1,waveT:0,clearT:-1,combo:0,comboT:0,bossOn:false,cleared:false,end:0,
     walls:[],parts:[],floats:[],lures:[],lasers:[],bombs:[],pus:[],files:[],enemies:[],bosses:[],bb:[],portals:[],target:null,
-    p:{x:W/2,y:H/2,size:PLAYER_SIZE,hp:PLAYER_HP,inv:0,trail:[],dashTrail:[],dashCd:0,dashF:0,stamina:STAMINA_MAX,sprint:false,
+    p:{x:WW/2,y:WH/2,size:PLAYER_SIZE,hp:PLAYER_HP,inv:0,trail:[],dashTrail:[],dashCd:0,dashF:0,stamina:STAMINA_MAX,sprint:false,
        empCd:0,empR:-1,empA:0,lureCd:0,ammo:AMMO_MAX,laserCd:0,ammoT:0,bombs:BOMB_MAX,bombT:0,speedT:0,shield:false,magT:0,dx:1,dy:0}};
-  G.walls=genWalls();for(let i=0;i<FILE_COUNT;i++)G.files.push(newFile());for(let i=0;i<2;i++)spawnEnemy();
+  G.walls=genWalls();moveCam(true);for(let i=0;i<FILE_COUNT;i++)G.files.push(newFile());for(let i=0;i<4;i++)spawnEnemy();
   scene='play';SFX.music('normal');}
 
 // ───────────── 技能 ─────────────
-function dash(){const p=G.p;if(p.dashCd)return;
-  const o={x:p.x,y:p.y};p.x+=p.dx*DASH_DIST;p.y+=p.dy*DASH_DIST;keepIn(p,9);
+function dash(dx=G.p.dx,dy=G.p.dy){const p=G.p;if(p.dashCd)return;
+  const o={x:p.x,y:p.y};p.x+=dx*DASH_DIST;p.y+=dy*DASH_DIST;keepIn(p,9);
   p.dashTrail=[.2,.4,.6,.8].map(t=>[o.x+(p.x-o.x)*t,o.y+(p.y-o.y)*t]);
   p.dashCd=CD_DASH;p.dashF=12;burst(p.x,p.y,CYAN,20,3,10,15,35,4);SFX.play('dash');}
 function emp(){const p=G.p;if(p.empCd)return;p.empCd=CD_EMP;p.empR=0;p.empA=220;SFX.play('emp');burst(p.x,p.y,CYAN,22,3,10,20,40);
@@ -306,7 +314,7 @@ function fire(){const p=G.p;if(p.laserCd||!p.ammo)return;const a=aimPoint(),d=di
   G.lasers.push({x:p.x,y:p.y,vx:(a.x-p.x)/d*LASER_SPEED,vy:(a.y-p.y)/d*LASER_SPEED,l:LASER_LIFE});
   p.ammo--;p.laserCd=mouse.on?LASER_CD:FIRE_CD;SFX.play('laser');}
 function throwBomb(tx,ty){const p=G.p;if(!p.bombs)return;p.bombs--;
-  tx=clamp(tx,0,W);ty=clamp(ty,HUD_H,H);const d=dist(tx,ty,p.x,p.y)||1;
+  tx=clamp(tx,0,WW);ty=clamp(ty,0,WH);const d=dist(tx,ty,p.x,p.y)||1;
   G.bombs.push({x:p.x,y:p.y,tx,ty,vx:(tx-p.x)/d*BOMB_SPD,vy:(ty-p.y)/d*BOMB_SPD,fuse:-1,trail:[],t:0});SFX.play('bomb_throw');}
 
 // 瞄準：只看移動方向前方的敵人，越正前方、越近越優先；被牆擋住的排在後面
@@ -315,11 +323,11 @@ function blocked(ax,ay,bx,by){const n=Math.ceil(dist(ax,ay,bx,by)/12);
 function findTarget(){const p=G.p,a=Math.atan2(p.dy,p.dx);let best=null,bs=1e9;
   for(const e of[...G.enemies,...G.bosses]){
     const d=dist(p.x,p.y,e.x,e.y);let k=Math.abs(Math.atan2(e.y-p.y,e.x-p.x)-a);if(k>Math.PI)k=TAU-k;
-    if(k>AIM_CONE||d>LASER_SPEED*LASER_LIFE)continue;
+    if(k>AIM_CONE||!onScreen(e.x,e.y,e.size/2))continue;
     let s=d*(1+k*1.5);if(e===G.target)s*=.8;if(blocked(p.x,p.y,e.x,e.y))s+=2000;
     if(s<bs){bs=s;best=e;}}
   return best;}
-function aimPoint(){const p=G.p;if(mouse.on)return mouse;if(G.target)return G.target;return{x:p.x+p.dx*170,y:p.y+p.dy*170};}
+function aimPoint(){const p=G.p;if(mouse.on)return{x:mouse.x+cam.x,y:mouse.y-HUD_H+cam.y};if(G.target)return G.target;return{x:p.x+p.dx*170,y:p.y+p.dy*170};}
 
 function hurt(push){const p=G.p;            // 回傳 true = 這一下有被處理
   if(p.dashF>0||p.inv>0)return false;
@@ -335,9 +343,9 @@ function nextWave(){
   if(G.wave%BOSS_WAVE===0&&G.mode!=='endless_pure'){
     G.bossOn=true;const n=G.mode==='challenge'?1:G.wave/BOSS_WAVE;
     for(let i=0;i<n;i++)G.bosses.push(new Boss(...bossPos()));
-    floatText(W/2,H/2-50,'!! KERNEL PRIME !!',WHITE,26);SFX.play('boss_appear');SFX.music('boss');
+    banner(-70,'!! KERNEL PRIME !!',WHITE,26);SFX.play('boss_appear');SFX.music('boss');
   }else{const n=WAVE_BASE+(G.wave>>1);for(let i=0;i<n;i++)spawnEnemy();
-    floatText(W/2,H/2-30,`WAVE ${G.wave}  +${n} UNITS`,RED);SFX.play('new_wave');}}
+    banner(-60,`WAVE ${G.wave}  +${n} UNITS`,RED);SFX.play('new_wave');}}
 
 // ───────────── 每幀更新 ─────────────
 function step(){
@@ -345,8 +353,8 @@ function step(){
   // 移動
   if(I.dx||I.dy){p.dx=I.dx;p.dy=I.dy;}
   p.sprint=I.sprint&&(p.sprint?p.stamina>0:p.stamina>=STAMINA_MIN);
-  if(I.move){const v=PLAYER_SPEED*(p.speedT>0?1.5:1)*(p.sprint?2:1);p.x+=I.dx*v;p.y+=I.dy*v;}
-  keepIn(p,9);pushOut(p,G.walls);
+  if(I.move){const v=PLAYER_SPEED*(p.speedT>0?1.4:1)*(p.sprint?SPRINT_MUL:I.move);p.x+=I.dx*v;p.y+=I.dy*v;}
+  keepIn(p,9);pushOut(p,G.walls);keepIn(p,9);moveCam(false,I.move>0);
   if(p.dashF>0&&!--p.dashF)p.dashTrail=[];
   p.trail.push([p.x,p.y]);if(p.trail.length>10)p.trail.shift();
   if(p.empR>=0){p.empR+=EMP_RADIUS/18;p.empA=Math.max(0,p.empA-13);if(p.empR>=EMP_RADIUS)p.empR=-1;}
@@ -378,7 +386,7 @@ function step(){
   drop(G.portals,o=>o.t>0);
   const pr=box(p.x,p.y,9);
   for(const b of G.bb){b.x+=b.vx;b.y+=b.vy;b.l--;b.t++;if(hit(box(b.x,b.y,5),pr)&&hurt())b.l=0;}
-  drop(G.bb,b=>b.l>0&&b.x>=-20&&b.x<=W+20&&b.y>=-20&&b.y<=H+20);
+  drop(G.bb,b=>b.l>0&&b.x>=-20&&b.x<=WW+20&&b.y>=-20&&b.y<=WH+20);
 
   // Boss 死亡
   let dead=false;
@@ -386,7 +394,7 @@ function step(){
     floatText(b.x,b.y-40,`+${BOSS_SCORE}`,WHITE,26);G.score+=BOSS_SCORE;p.ammo=AMMO_MAX;p.bombs=BOMB_MAX;}
   if(dead){drop(G.bosses,b=>b.hp>0);
     if(!G.bosses.length){G.bossOn=false;G.bb.length=G.portals.length=G.enemies.length=0;SFX.music('normal');
-      floatText(W/2,H/2,'SYSTEM CLEANSED!',CYAN);
+      banner(-60,'SYSTEM CLEANSED!',CYAN);
       if(G.mode==='challenge'){G.cleared=true;G.end=1;SFX.music(null);SFX.play('victory');}}}
 
   // 波次
@@ -423,7 +431,7 @@ function step(){
   // 雷射（穿透；停留在目標內的每一幀都會造成傷害，與 Python 版相同）
   drop(G.lasers,l=>{l.x+=l.vx;l.y+=l.vy;l.l--;const r=box(l.x,l.y,6);
     if(G.walls.some(w=>hit(r,w))){burst(l.x,l.y,CYAN,5,1,4,5,12,2);return false;}
-    if(l.l<=0||l.x<0||l.x>W||l.y<0||l.y>H)return false;
+    if(l.l<=0||l.x<0||l.x>WW||l.y<0||l.y>WH)return false;
     if(Math.random()<.4)burst(l.x+rnd(-3,3),l.y+rnd(-3,3),CYAN,1,.2,1,4,10,2);
     drop(G.enemies,e=>{if(!hit(r,e.rect))return true;e.hp-=LASER_DMG;burst(l.x,l.y,CYAN,8,2,6,8,18,2);
       if(e.hp>0)return true;SFX.play('enemy_die');burst(e.x,e.y,RED,25,2,8,15,30);floatText(e.x,e.y-20,`+${LASER_SCORE}`,YELLOW);G.score+=LASER_SCORE;return false;});
@@ -434,7 +442,7 @@ function step(){
   if(!G.end)for(const e of G.enemies)if(!(e.stun>0)&&hit(pr,e.rect)&&hurt(e))break;
   fx();G.tick++;}
 function fx(){
-  drop(G.floats,f=>{f.y-=1.2;return--f.l>0;});
+  drop(G.floats,f=>{f.y-=f.ui?.5:1.2;return--f.l>0;});
   drop(G.parts,q=>{q.x+=q.vx;q.y+=q.vy;q.vx*=.91;q.vy*=.91;return--q.l>0;});}
 
 // ───────────── 繪製：遊戲物件 ─────────────
@@ -479,68 +487,108 @@ const gem=(c,x,y,r,on,edge=WHITE)=>{const q=[[x,y-r],[x+r,y],[x,y+r],[x-r,y]];if
 function hud(){
   const p=G.p,F=18,S=13;
   rect([5,18,5],0,0,W,HUD_H);line(GREEN_DIM,0,HUD_H+.5,W,HUD_H+.5);
-  const m=Math.min(4,1+Math.floor(G.combo/3)),sec=Math.floor(G.tick/60);
-  text(`SCORE: ${String(G.score).padStart(5,'0')}`+(m>1?`  x${m}`:''),F,[GREEN,YELLOW,ORANGE,RED][m-1],12,6);
-  text(`${{challenge:'CHALLENGE',endless:'ENDLESS+'}[G.mode]||'ENDLESS'}  |  ${mmss(sec)}`,S,CYAN,12,26);
-  text('HP',S,p.hp>1?GREEN:RED,12,49);for(let i=0;i<PLAYER_HP;i++)gem(p.hp>1?GREEN:RED,42+i*20,56,8,i<p.hp);
-  let bx=108;for(const[t,c]of[[p.shield&&'SHD',CYAN],[p.speedT>0&&'SPD',YELLOW],[p.magT>0&&'MAG',PINK]])if(t){text(t,S,c,bx,49);bx+=30;}
-  const spd=Math.min(ENEMY_MAX_SPEED,ENEMY_BASE_SPEED+G.score*ENEMY_SPEED_SCALE),st=G.enemies.filter(e=>e.stun>0).length,all=st>0&&st===G.enemies.length;
-  text(all?'EMP ACTIVE - SLOWED!':`ANTIVIRUS SPD: ${spd.toFixed(2)}x`,S,all?CYAN:spd<2?GREEN:spd<3?YELLOW:RED,W/2,7,.5);
-  text(`THREATS: ${G.enemies.length-st}`+(st?`  [${st} STUNNED]`:''),F,st?CYAN:RED,W-12,4,1);
-  const wt=`WAVE: ${G.wave}`,ww=tw(F,wt),k=G.waveT/WAVE_INTERVAL;text(wt,F,YELLOW,W-12,26,1);
-  rect(GRAY_DARK,W-12-ww,50,ww,5,0,2);rect(k>.8?RED:k>.5?YELLOW:GREEN_DIM,W-12-ww,50,ww*k,5,0,2);
-  // 冷卻條：畫面夠寬時六格全顯示，較窄時技能冷卻只看按鈕
-  const cells=[];
-  if(W>=1040)cells.push(...SKILLS.map(s=>x=>bar(x,s.name,1-p[s.cd]/s.max,s.c,!p[s.cd])));
-  const sk=p.stamina/STAMINA_MAX,sc=p.sprint?ORANGE:sk>.3?YELLOW:RED;
-  cells.push(x=>bar(x,'SPRINT',sk,sc,true),x=>{const c=p.ammo?CYAN:RED;text('LASER',S,c,x,28,.5);
-    for(let i=0;i<AMMO_MAX;i++){const q=x-49.5+i*11;if(i<p.ammo)circle(c,q,51,4);else circle(GRAY,q,51,4,1);}
-    if(p.ammo<AMMO_MAX)arc(CYAN,x-49.5+p.ammo*11,51,4,p.ammoT/AMMO_REGEN,2);},
-   x=>{text('BOMB',S,p.bombs?CYAN:GRAY,x,28,.5);for(let i=0;i<BOMB_MAX;i++)gem(CYAN,x-28+i*14,51,5,i<p.bombs);
-    if(p.bombs<BOMB_MAX)arc(CYAN,x-28+p.bombs*14,51,5,p.bombT/BOMB_REGEN,2);});
-  const gap=Math.min(120,(W-420)/cells.length);cells.forEach((f,i)=>f(W/2+(i-(cells.length-1)/2)*gap));
-  function bar(x,l,k,c,on){const w=Math.min(95,gap-14);c=on?c:GRAY;text(l,S,c,x,28,.5);rect(GRAY_DARK,x-w/2,46,w,10,0,3);rect(c,x-w/2,46,w*k,10,0,3);rect(c,x-w/2,46,w,10,1,3);}
+  const m=Math.min(4,1+Math.floor(G.combo/3)),sec=Math.floor(G.tick/60),low=p.hp>1?GREEN:RED;
+  text(`SCORE: ${String(G.score).padStart(5,'0')}`+(m>1?`  x${m}`:''),F,[GREEN,YELLOW,ORANGE,RED][m-1],12,4);
+  text('HP',S,low,12,29);for(let i=0;i<PLAYER_HP;i++)gem(low,43+i*20,36,8,i<p.hp);text(mmss(sec),S,CYAN,112,29);
+  const spd=Math.min(ENEMY_MAX_SPEED,ENEMY_BASE_SPEED+G.score*ENEMY_SPEED_SCALE)/ENEMY_BASE_SPEED,st=G.enemies.filter(e=>e.stun>0).length,all=st>0&&st===G.enemies.length;
+  text(all?'EMP ACTIVE - SLOWED!':`ANTIVIRUS SPD: ${spd.toFixed(2)}x`,S,all?CYAN:spd<2?GREEN:spd<3?YELLOW:RED,W/2,6,.5);
+  text(`THREATS: ${G.enemies.length-st}`+(st?`  [${st} STUNNED]`:''),F,st?CYAN:RED,W-12,3,1);
+  const wt=`WAVE: ${G.wave}`,ww=tw(F,wt),k=G.waveT/WAVE_INTERVAL;text(wt,F,YELLOW,W-12,22,1);
+  rect(GRAY_DARK,W-12-ww,42,ww,5,0,2);rect(k>.8?RED:k>.5?YELLOW:GREEN_DIM,W-12-ww,42,ww*k,5,0,2);
+  // 中央：體力、彈藥、炸彈
+  const x=W/2-196,y=36,sk=p.stamina/STAMINA_MAX,sc=p.sprint?ORANGE:sk>.3?YELLOW:RED;
+  text('SPRINT',S,sc,x,29);meter(x+54,31,80,10,sk,sc);
+  const lc=p.ammo?CYAN:RED,ax=x+200;text('LASER',S,lc,x+150,29);
+  for(let i=0;i<AMMO_MAX;i++)if(i<p.ammo)circle(lc,ax+i*10,y,4);else circle(GRAY,ax+i*10,y,4,1);
+  if(p.ammo<AMMO_MAX)arc(CYAN,ax+p.ammo*10,y,4,p.ammoT/AMMO_REGEN,2);
+  text('BOMB',S,p.bombs?CYAN:GRAY,x+306,29);for(let i=0;i<BOMB_MAX;i++)gem(CYAN,x+350+i*13,y,5,i<p.bombs);
+  if(p.bombs<BOMB_MAX)arc(CYAN,x+350+p.bombs*13,y,5,p.bombT/BOMB_REGEN,2);
+  // 滑鼠鍵盤模式沒有觸控按鈕，技能冷卻條放在畫面下方
+  if(!touchUI)SKILLS.forEach((s,i)=>{const cx=W/2+(i-1)*120,on=!p[s.cd];text(`[${['SPC','Q','E'][i]}] ${s.name}`,S,on?s.c:GRAY,cx,H-34,.5);meter(cx-47,H-17,95,10,1-p[s.cd]/s.max,on?s.c:GRAY);});
+  minimap();
 }
+function meter(x,y,w,h,k,c){rect(GRAY_DARK,x,y,w,h,0,3);rect(c,x,y,w*k,h,0,3);rect(c,x,y,w,h,1,3);}
+// 小地圖＋強化道具剩餘時間
+function minimap(){const p=G.p,w=160,h=w*WH/WW,x=12,y=HUD_H+10,k=w/WW;
+  rect(BLACK,x,y,w,h,0,0,.78);
+  for(const q of G.walls)rect([150,82,0],x+q.x*k,y+q.y*k,Math.max(1.5,q.w*k),Math.max(1.5,q.h*k));
+  for(const f of G.files)rect(f.c,x+f.x*k-1.5,y+f.y*k-1.5,3,3);
+  for(const u of G.pus)circle(u.c,x+u.x*k,y+u.y*k,3.5,1);
+  for(const e of G.enemies)circle(e.stun>0?CYAN:RED,x+e.x*k,y+e.y*k,2.2);
+  for(const b of G.bosses)poly(WHITE,ngon(x+b.x*k,y+b.y*k,4.5,8,0));
+  const l=Math.max(0,cam.x),t=Math.max(0,cam.y);rect(GREEN_DIM,x+l*k,y+t*k,(Math.min(WW,cam.x+W)-l)*k,(Math.min(WH,cam.y+H-HUD_H)-t)*k,1);
+  poly(GREEN,ngon(x+p.x*k,y+p.y*k,4,4,0));corner(x,y,w,h,GREEN_DIM,8);
+  let bx=x+w+12;for(const[t,c,v]of[['SHD',CYAN,p.shield?-1:0],['SPD',YELLOW,p.speedT],['MAG',PINK,p.magT]])if(v){text(t+(v>0?` ${Math.ceil(v/60)}s`:''),13,c,bx,y);bx+=62;}}
+// 畫面外的敵人：在螢幕邊緣畫箭頭
+function threats(){const cx=W/2,cy=HUD_H+(H-HUD_H)/2,hw=W/2-16,hh=(H-HUD_H)/2-16;
+  for(const e of[...G.enemies,...G.bosses]){if(onScreen(e.x,e.y,8))continue;const boss=e.size===BOSS_SIZE;
+    const dx=e.x-cam.x-cx,dy=e.y-cam.y+HUD_H-cy,k=Math.min(hw/Math.abs(dx||1),hh/Math.abs(dy||1)),far=dist(e.x,e.y,G.p.x,G.p.y);
+    g.globalAlpha=clamp(1.35-far/1000,.3,1);poly(boss?WHITE:E_RED,ngon(cx+dx*k,cy+dy*k,boss?13:9,3,Math.atan2(dy,dx)*180/Math.PI));g.globalAlpha=1;}}
 const mmss=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
 function bossHud(){const b=G.mode==='challenge'&&G.bosses[0];if(!b)return;
-  const w=500,x=W/2-w/2,y=HUD_H+24,k=b.hp/BOSS_HP;
+  const w=Math.min(500,W-420),x=W/2-w/2,y=HUD_H+26,k=b.hp/BOSS_HP;
   rect([40,0,0],x,y,w,18,0,4);rect(k>.6?[200,30,30]:k>.25?[220,90,20]:[255,200,200],x,y,w*k,18,0,4);rect(WHITE,x,y,w,18,2,4);
   if(b.shield)rect(CYAN,x,y,w*b.sh/10,18,2,4);
-  text('KERNEL PRIME'+['',' — PHASE II',' — PHASE III'][b.phase-1],13,WHITE,W/2,HUD_H+7,.5);
+  text('KERNEL PRIME'+['',' — PHASE II',' — PHASE III'][b.phase-1],13,WHITE,W/2,HUD_H+9,.5);
   for(let i=0;i<3;i++)circle(b.phase-1<=i?WHITE:[60,60,60],x+(i+1)*w/4,y+9,4);}
 
 // ───────────── 觸控：左搖桿、右側按鈕 ─────────────
-const SKILLS=[{id:'dash',name:'DASH',c:CYAN,cd:'dashCd',max:CD_DASH,fn:dash},
-              {id:'emp', name:'EMP', c:CYAN,cd:'empCd', max:CD_EMP, fn:emp},
-              {id:'lure',name:'LURE',c:PURPLE,cd:'lureCd',max:CD_LURE,fn:lure}];
-const STICK_R=62, stick={id:null,x:0,y:0,dx:0,dy:0}, bombDrag={id:null,x:0,y:0,sx:0,sy:0,far:false};
+const SKILLS=[{id:'dash',name:'DASH',c:CYAN,cd:'dashCd',max:CD_DASH},
+              {id:'emp', name:'EMP', c:CYAN,cd:'empCd', max:CD_EMP},
+              {id:'lure',name:'LURE',c:PURPLE,cd:'lureCd',max:CD_LURE}];
+// 搖桿：綠圈內是一般移動，要明確推出最外圈並停留一下才會衝刺
+const STICK_R=84, SPRINT_R=134, SPRINT_HOLD=8, stick={id:null,x:0,y:0,dx:0,dy:0,hold:0,run:false};
+// 按住技能鍵＝預覽，放開＝施放，拖到 CANCEL（或拖出去再拖回按鈕）＝取消
+const held={id:null,k:null,x:0,y:0,sx:0,sy:0,far:false};
 let fireId=null,uiPress=null,slider=null,ui=[];
 const mouse={on:false,x:0,y:0,down:false},keys=new Set();
 let touchUI=matchMedia('(pointer:coarse)').matches;
-function pads(){const x=W-126,y=H-104,at=(d,r=128)=>[x+Math.cos(rad(d))*r,y+Math.sin(rad(d))*r];
-  return{fire:[x,y,60],dash:[...at(172),40],bomb:[...at(217),40],emp:[...at(262),40],lure:[...at(307),40]};}
-const bombAim=()=>({x:clamp(G.p.x+(bombDrag.x-bombDrag.sx)*3.2,0,W),y:clamp(G.p.y+(bombDrag.y-bombDrag.sy)*3.2,HUD_H,H)});
-function readInput(){let dx=0,dy=0,sprint=false,move=false;
-  if(stick.id!==null){const d=Math.hypot(stick.dx,stick.dy);
-    if(d>10){dx=stick.dx/d;dy=stick.dy/d;move=d>20;sprint=d>STICK_R+14;}}     // 輕推只轉向，推出外圈衝刺
+function pads(){const x=W-122,y=H-104,at=(d,r=130)=>[x+Math.cos(rad(d))*r,y+Math.sin(rad(d))*r];
+  return{fire:[x,y,60],dash:[...at(172),41],bomb:[...at(217),41],emp:[...at(262),41],lure:[...at(307),41]};}
+const cancelPos=()=>[W-66,HUD_H+122,36];
+const drag=()=>Math.hypot(held.x-held.sx,held.y-held.sy);
+const overCancel=()=>{const[x,y,r]=cancelPos();return dist(held.x,held.y,x,y)<r+16;};
+const cancelled=()=>overCancel()||(held.far&&drag()<18);
+function bombAim(){if(!held.far)return aimPoint();const p=G.p,d=drag()||1,l=Math.min(400,d*3.2);
+  return{x:clamp(p.x+(held.x-held.sx)/d*l,0,WW),y:clamp(p.y+(held.y-held.sy)/d*l,0,WH)};}
+function dashDir(){const p=G.p,d=drag();return held.far&&d>=18?[(held.x-held.sx)/d,(held.y-held.sy)/d]:[p.dx,p.dy];}
+const ready=k=>k==='bomb'?G.p.bombs>0:!G.p[SKILLS.find(s=>s.id===k).cd];
+function release(){const k=held.k,no=cancelled();held.id=null;if(no||!ready(k))return;
+  if(k==='bomb'){const a=bombAim();throwBomb(a.x,a.y);}else if(k==='dash')dash(...dashDir());else if(k==='emp')emp();else lure();}
+// 衝刺外圈半徑：平常 134；拇指離螢幕邊緣太近時縮小到搆得著，但不小於 104
+function sprintR(){const d=Math.hypot(stick.dx,stick.dy)||1,ux=stick.dx/d,uy=stick.dy/d;let r=SPRINT_R;
+  if(ux<-.2)r=Math.min(r,(stick.x-12)/-ux);if(uy>.2)r=Math.min(r,(H-12-stick.y)/uy);return Math.max(104,r);}
+function readInput(){let dx=0,dy=0,sprint=false,move=0;
+  if(stick.id!==null){const d=Math.hypot(stick.dx,stick.dy),R=sprintR();
+    if(d>10){dx=stick.dx/d;dy=stick.dy/d;move=d>20?.5+.5*clamp((d-20)/38,0,1):0;}      // 輕推只轉向，推越多走越快
+    stick.hold=d>R?stick.hold+1:0;stick.run=stick.run?d>R-20:stick.hold>=SPRINT_HOLD;sprint=stick.run;}
   const k=c=>keys.has(c);
   const kx=(k('KeyD')||k('ArrowRight'))-(k('KeyA')||k('ArrowLeft')),ky=(k('KeyS')||k('ArrowDown'))-(k('KeyW')||k('ArrowUp'));
-  if(kx||ky){const d=Math.hypot(kx,ky);dx=kx/d;dy=ky/d;move=true;sprint=k('ShiftLeft')||k('ShiftRight')||k('ControlLeft');}
+  if(kx||ky){const d=Math.hypot(kx,ky);dx=kx/d;dy=ky/d;move=1;sprint=k('ShiftLeft')||k('ShiftRight')||k('ControlLeft');}
   return{dx,dy,move,sprint,fire:fireId!==null||mouse.down};}
 function drawPads(){const p=G.p;
-  const sx=stick.id!==null?stick.x:128,sy=stick.id!==null?stick.y:H-122,d=Math.hypot(stick.dx,stick.dy),on=stick.id!==null,k=on?Math.min(1,(STICK_R+22)/(d||1)):0;
-  circle(GREEN_DARK,sx,sy,STICK_R,0,.35);circle(on?GREEN:GREEN_DIM,sx,sy,STICK_R,2,on?.7:.6);
-  circle(p.sprint?ORANGE:GREEN_DIM,sx,sy,STICK_R+22,1,p.sprint?.9:.5);
-  const q=ngon(sx+stick.dx*k,sy+stick.dy*k,24,4,0);g.globalAlpha=on?.85:.45;poly(p.sprint?ORANGE:GREEN,q);poly(WHITE,q,1);g.globalAlpha=1;
-  const P=pads(),btn=([x,y,r],c,rdy,name,cd,held)=>{circle(held?c:GREEN_DARK,x,y,r,0,held?.3:.45);circle(rdy?c:GRAY,x,y,r,2,rdy?.85:.7);
-    if(cd!==null&&cd<1){arc(c,x,y,r,cd,4);}text(name,14,rdy?c:[130,130,130],x,y-8,.5);};
-  for(const s of SKILLS){const cd=1-p[s.cd]/s.max;btn(P[s.id],s.c,!p[s.cd],p[s.cd]?String(Math.ceil(p[s.cd]/60)):s.name,cd,false);}
-  btn(P.bomb,CYAN,p.bombs>0,'BOMB',p.bombs?null:p.bombT/BOMB_REGEN,bombDrag.id!==null);
+  const on=stick.id!==null,sx=on?stick.x:146,sy=on?stick.y:H-140,d=Math.hypot(stick.dx,stick.dy),R=on?sprintR():SPRINT_R,k=on?Math.min(1,R/(d||1)):0;
+  circle(GREEN_DARK,sx,sy,STICK_R,0,.3);circle(on?GREEN:GREEN_DIM,sx,sy,STICK_R,2,on?.7:.55);
+  const near=on&&d>STICK_R;                                   // 快到外圈時才把衝刺圈點亮
+  circle(p.sprint?ORANGE:near?YELLOW:GREEN_DIM,sx,sy,R,near?2:1,p.sprint?.9:near?.7:.3);
+  if(near)text('SPRINT',13,p.sprint?ORANGE:YELLOW,sx,sy-R-18,.5,.9);
+  const q=ngon(sx+stick.dx*k,sy+stick.dy*k,26,4,0);g.globalAlpha=on?.85:.4;poly(p.sprint?ORANGE:GREEN,q);poly(WHITE,q,1);g.globalAlpha=1;
+  const P=pads(),btn=([x,y,r],c,rdy,name,cd,down)=>{circle(down?c:GREEN_DARK,x,y,r,0,down?.3:.45);circle(rdy?c:GRAY,x,y,r,2,rdy?.85:.7);
+    if(cd!==null&&cd<1)arc(c,x,y,r,cd,4);text(name,14,rdy?c:[130,130,130],x,y-8,.5);};
+  for(const s of SKILLS){const cd=1-p[s.cd]/s.max;btn(P[s.id],s.c,!p[s.cd],p[s.cd]?String(Math.ceil(p[s.cd]/60)):s.name,cd,held.id!==null&&held.k===s.id);}
+  btn(P.bomb,CYAN,p.bombs>0,'BOMB',p.bombs?null:p.bombT/BOMB_REGEN,held.id!==null&&held.k==='bomb');
   {const[x,y,r]=P.fire,c=p.ammo?CYAN:RED;btn(P.fire,c,p.ammo>0,'LASER',null,fireId!==null);
    arc(c,x,y,r-6,p.ammo/AMMO_MAX,3);line(c,x,y-34,x,y-18,1,.6);line(c,x,y+18,x,y+34,1,.6);}
-  if(bombDrag.id!==null&&bombDrag.far){const a=bombAim(),ok=Math.hypot(bombDrag.x-bombDrag.sx,bombDrag.y-bombDrag.sy)>=16;
-    if(ok){circle(CYAN,a.x,a.y,BOMB_RADIUS,0,.12);circle(CYAN,a.x,a.y,BOMB_RADIUS,2,.5);line(CYAN,p.x,p.y,a.x,a.y,1,.4);}
-    else text('CANCEL',14,ORANGE,P.bomb[0],P.bomb[1]-62,.5);}}
+  if(held.id!==null){const[x,y,r]=cancelPos(),c=cancelled();circle(c?RED:[60,10,10],x,y,r,0,c?.55:.7);circle(RED,x,y,r,c?3:2,.95);
+    line(c?WHITE:RED,x-9,y-15,x+9,y+3,3);line(c?WHITE:RED,x+9,y-15,x-9,y+3,3);text('CANCEL',13,c?WHITE:RED,x,y+10,.5);
+    line(RED,held.x,held.y,x,y,1,.25);}}
+// 技能預覽（畫在地圖座標）
+function preview(){if(held.id===null)return;const p=G.p,no=cancelled(),c=no?RED:held.k==='lure'?PURPLE:CYAN,a=no?.35:1;
+  const zone=(x,y,r)=>{circle(c,x,y,r,0,.1*a);circle(c,x,y,r,2,.55*a);};
+  if(held.k==='bomb'){const q=bombAim();line(c,p.x,p.y,q.x,q.y,1,.4*a);zone(q.x,q.y,BOMB_RADIUS);}
+  else if(held.k==='emp')zone(p.x,p.y,EMP_RADIUS);else if(held.k==='lure')zone(p.x,p.y,LURE_RADIUS);
+  else{const[ux,uy]=dashDir(),q={x:p.x+ux*DASH_DIST,y:p.y+uy*DASH_DIST};keepIn(q,9);line(c,p.x,p.y,q.x,q.y,2,.5*a);
+    g.globalAlpha=.7*a;poly(c,ngon(q.x,q.y,11,4,0));poly(WHITE,ngon(q.x,q.y,11,4,0),1);g.globalAlpha=1;}}
 function drawAim(){const p=G.p,a=aimPoint();
   line(CYAN,p.x,p.y,a.x,a.y,1,35/255);const c=G.target&&!mouse.on?RED:CYAN,r=G.target&&!mouse.on?G.target.size/2+5:8;
   line(c,a.x-r,a.y,a.x+r,a.y,1,120/255);line(c,a.x,a.y-r,a.x,a.y+r,1,120/255);circle(c,a.x,a.y,r+3,1,(c===RED?170:80)/255);}
@@ -554,18 +602,27 @@ function volume(x,y,w,label,key,s=13){const v=SFX[key],c=slider===key?CYAN:[110,
   circle(WHITE,x+w*v,y+h/2,9);circle(c,x+w*v,y+h/2,7);text(`${Math.round(v*100)}%`,s,c,x+w+14,y);}
 
 // ───────────── 畫面：遊戲中、暫停、結束 ─────────────
-function drawWorld(){const t=G.tick;
-  rect(DARK_BG,0,0,W,H);grid(t,HUD_H);
-  for(const w of G.walls)w.draw(t);G.lures.forEach(drawLure);G.bombs.forEach(drawBomb);G.pus.forEach(drawPU);
-  for(const f of G.files)drawFile(f,t);G.lasers.forEach(drawLaser);
-  for(const q of G.parts){const a=q.l/q.m;circle(dim(q.c,a),q.x,q.y,Math.max(1,q.s*a));}
-  for(const e of G.enemies)e.draw(t);G.portals.forEach(drawPortal);for(const b of G.bosses)b.draw(t);G.bb.forEach(drawBB);
-  drawPlayer(G.p,t);for(const f of G.floats)text(f.t,f.s,dim(f.c,f.l/60),f.x,f.y,.5);}
+function drawWorld(live){const t=G.tick,see=(e,m=70)=>onScreen(e.x,e.y,m),cx=Math.round(cam.x*2)/2,cy=Math.round(cam.y*2)/2;
+  rect(DARK_BG,0,0,W,H);grid(t,HUD_H,Math.floor(t/6)-cx,Math.floor(t/6)-cy);
+  g.save();g.beginPath();g.rect(0,HUD_H,W,H-HUD_H);g.clip();g.translate(-cx,HUD_H-cy);
+  // 地圖外的區域壓暗，邊界畫線
+  g.beginPath();g.rect(-400,-400,WW+800,WH+800);g.rect(0,0,WW,WH);g.fillStyle='rgba(0,0,0,.72)';g.fill('evenodd');
+  rect(GREEN_DIM,-2,-2,WW+4,WH+4,2);corner(-7,-7,WW+14,WH+14,GREEN,34);
+  for(const w of G.walls)if(onScreen(w.x+w.w/2,w.y+w.h/2,100))w.draw(t);
+  G.lures.forEach(drawLure);G.bombs.forEach(drawBomb);for(const u of G.pus)if(see(u))drawPU(u);
+  for(const f of G.files)if(see(f))drawFile(f,t);G.lasers.forEach(drawLaser);
+  for(const q of G.parts)if(see(q,5)){const a=q.l/q.m;circle(dim(q.c,a),q.x,q.y,Math.max(1,q.s*a));}
+  for(const e of G.enemies)if(see(e))e.draw(t);G.portals.forEach(drawPortal);for(const b of G.bosses)if(see(b,130))b.draw(t);G.bb.forEach(drawBB);
+  if(live)preview();
+  drawPlayer(G.p,t);for(const f of G.floats)if(!f.ui)text(f.t,f.s,dim(f.c,f.l/60),f.x,f.y,.5);
+  if(live&&held.id===null)drawAim();
+  g.restore();curFont=0;
+  for(const f of G.floats)if(f.ui)text(f.t,f.s,f.c,W/2,f.y,.5,Math.min(1,f.l/60));}
 function drawPlay(){
-  drawWorld();if(!G.paused&&G.resume<0&&!G.end)drawAim();hud();bossHud();
+  const live=!G.paused&&G.resume<0&&!G.end;drawWorld(live);if(live)threats();hud();bossHud();
   const cx=W/2,cy=H/2;
   if(G.paused){rect(BLACK,0,0,W,H,0,0,160/255);
-    text('PAUSED',26,WHITE,cx,cy-130,.5);rect(BLACK,cx-200,cy-84,400,112,0,6,.55);rect(GRAY,cx-200,cy-84,400,112,1,6);
+    text('PAUSED',26,WHITE,cx,cy-138,.5);text({challenge:'CHALLENGE',endless:'ENDLESS+'}[G.mode]||'ENDLESS',13,CYAN,cx,cy-106,.5);rect(BLACK,cx-200,cy-84,400,112,0,6,.55);rect(GRAY,cx-200,cy-84,400,112,1,6);
     volume(cx-95,cy-60,200,'BGM VOL','bgmVol');volume(cx-95,cy-14,200,'SFX VOL','sfxVol');
     button(cx-200,cy+52,190,54,'[ RESUME ]',GREEN,()=>{G.paused=false;G.resume=180;});
     button(cx+10,cy+52,190,54,'[ TITLE ]',[150,150,150],toTitle);
@@ -593,7 +650,7 @@ function toTitle(){scene='title';sceneT=0;typed=0;SFX.music('title');}
 const MODES=[['challenge','[ CHALLENGE MODE ]','Survive 10 Waves  |  Defeat the Boss'],
              ['endless','[ ENDLESS  MODE ]','Infinite Waves  |  Boss every 10 Waves'],
              ['endless_pure','[ PURE  ENDLESS ]','Infinite Waves  |  No Boss']];
-const HELP_T=[['STICK','Move'],['FULL PUSH','Overclock Sprint'],['LASER','Hold to fire'],['','at enemies ahead'],['BOMB','Drag to aim'],['DASH','Teleport'],['EMP','Stun'],['LURE','Distract']];
+const HELP_T=[['STICK','Move'],['FAR PUSH','Overclock Sprint'],['LASER','Hold: fire ahead'],['BOMB','Drag to aim'],['DASH','Teleport'],['EMP','Stun'],['LURE','Distract'],['CANCEL','Hold skill, slide']];
 const HELP_K=[['WASD','Move'],['SHIFT','Overclock Sprint'],['LMB','Laser'],['RMB','Bomb'],['SPACE','Teleport'],['Q','EMP (Stun)'],['E','Lure (Distract)'],['TAB','Pause']];
 const THREATS=[['CHASER',4,0,'HP 3  Direct Chase'],['FLANKER',3,-90,'HP 5  Flank Attack'],['RUSHER',6,0,'HP 8  Breaks Walls']];
 let sel=0,typed=0,sceneT=0,scene='title',starting=0,noise=null;
@@ -639,8 +696,7 @@ let scale=1,rot=false,bw=0,bh=0;
 function layout(){
   const b=document.getElementById('box');bw=b.clientWidth;bh=b.clientHeight;if(!bw||!bh)return;
   rot=touchUI&&bh>bw;const sw=rot?bh:bw,sh=rot?bw:bh,nw=clamp(Math.round(H*sw/sh),900,1260);
-  if(nw!==W){const mid=scene==='play'||scene==='over'||scene==='clear';
-    if(!mid)W=nw;else if(scene==='play'&&G.tick<120){W=nw;newGame(G.mode);}}    // 遊戲進行中不改地圖大小
+  if(nw!==W){W=nw;if(G)moveCam(true);}
   scale=Math.min(sw/W,sh/H);const cw=W*scale,ch=H*scale,dpr=Math.min(window.devicePixelRatio||1,2600/cw);
   cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);cv.style.width=cw+'px';cv.style.height=ch+'px';
   cv.style.transform=`translate(-50%,-50%)${rot?' rotate(90deg)':''}`;
@@ -652,7 +708,7 @@ function goFull(){if(!touchUI)return;const d=document.documentElement;
     if(p)p.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});}catch{}}
 
 // ───────────── 輸入事件 ─────────────
-function releaseAll(){stick.id=fireId=bombDrag.id=null;stick.dx=stick.dy=0;mouse.down=false;keys.clear();}
+function releaseAll(){stick.id=fireId=held.id=null;stick.dx=stick.dy=stick.hold=0;stick.run=false;mouse.down=false;keys.clear();}
 const inside=(q,u)=>q.x>=u.x&&q.x<=u.x+u.w&&q.y>=u.y&&q.y<=u.y+u.h;
 const slide=(q,u)=>SFX.set(u.slider,(q.x-u.sx)/u.sw);
 let sliderU=null,uiId=null;
@@ -664,30 +720,26 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();SFX.unlock();
   const u=ui.find(u=>inside(q,u));
   if(u&&uiId===null){uiId=e.pointerId;if(u.slider){slider=u.slider;sliderU=u;slide(q,u);}else uiPress=u;return;}
   if(scene!=='play'||G.paused||G.end)return;
-  if(isMouse){if(G.resume>=0)return;if(e.button===0){mouse.down=true;}else if(e.button===2)throwBomb(q.x,q.y);return;}
+  if(isMouse){if(G.resume>=0)return;if(e.button===0){mouse.down=true;}else if(e.button===2){const a=aimPoint();throwBomb(a.x,a.y);}return;}
   // 右側按鈕：取最近的一顆，判定範圍略大於圖案
   let best=null,bd=1e9;for(const[k,[x,y,r]]of Object.entries(pads())){const d=dist(q.x,q.y,x,y)-r;if(d<bd){bd=d;best=k;}}
   if(bd<14){
     if(best==='fire'){fireId=e.pointerId;return;}
     if(G.resume>=0)return;
-    if(best==='bomb'){if(G.p.bombs&&bombDrag.id===null)Object.assign(bombDrag,{id:e.pointerId,x:q.x,y:q.y,sx:q.x,sy:q.y,far:false});return;}
-    SKILLS.find(s=>s.id===best).fn();return;}
-  if(q.x<W*.5&&stick.id===null)Object.assign(stick,{id:e.pointerId,x:clamp(q.x,90,W*.5),y:clamp(q.y,HUD_H+90,H-90),dx:0,dy:0});
+    if(held.id===null&&ready(best))Object.assign(held,{id:e.pointerId,k:best,x:q.x,y:q.y,sx:q.x,sy:q.y,far:false});return;}
+  if(q.x<W*.5&&stick.id===null)Object.assign(stick,{id:e.pointerId,x:q.x,y:q.y,dx:0,dy:0,hold:0,run:false});
 });
 cv.addEventListener('pointermove',e=>{const q=pos(e);
   if(e.pointerType==='mouse'){mouse.x=q.x;mouse.y=q.y;}
   if(e.pointerId===uiId){if(sliderU)slide(q,sliderU);else if(uiPress&&!inside(q,uiPress))uiPress=null;}
   if(e.pointerId===stick.id){stick.dx=q.x-stick.x;stick.dy=q.y-stick.y;}
-  if(e.pointerId===bombDrag.id){bombDrag.x=q.x;bombDrag.y=q.y;if(Math.hypot(q.x-bombDrag.sx,q.y-bombDrag.sy)>=16)bombDrag.far=true;}});
+  if(e.pointerId===held.id){held.x=q.x;held.y=q.y;if(drag()>=26)held.far=true;}});
 function up(e,cancel){SFX.unlock();
   if(e.pointerId===uiId){const u=uiPress;uiId=uiPress=sliderU=slider=null;if(u&&!cancel)u.fn();}
-  if(e.pointerId===stick.id){stick.id=null;stick.dx=stick.dy=0;}
+  if(e.pointerId===stick.id){stick.id=null;stick.dx=stick.dy=stick.hold=0;stick.run=false;}
   if(e.pointerId===fireId)fireId=null;
   if(e.pointerType==='mouse')mouse.down=false;
-  if(e.pointerId===bombDrag.id){bombDrag.id=null;
-    if(!cancel&&scene==='play'&&!G.paused&&!G.end&&G.resume<0){
-      const d=Math.hypot(bombDrag.x-bombDrag.sx,bombDrag.y-bombDrag.sy);
-      if(d>=16){const a=bombAim();throwBomb(a.x,a.y);}else if(!bombDrag.far){const a=aimPoint();throwBomb(a.x,a.y);}}}}   // 拖出去再拖回來＝取消
+  if(e.pointerId===held.id){if(!cancel&&scene==='play'&&!G.paused&&!G.end&&G.resume<0)release();else held.id=null;}}
 cv.addEventListener('pointerup',e=>up(e,false));cv.addEventListener('pointercancel',e=>up(e,true));
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
