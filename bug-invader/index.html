@@ -40,7 +40,7 @@ const CD_DASH=180, CD_EMP=360, CD_LURE=240, DASH_DIST=240, EMP_RADIUS=160, EMP_S
 const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_SPD=6;
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
-const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2;
+const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=180;
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
@@ -116,7 +116,7 @@ const SFX={ctx:null,s:{},bgm:{},cur:null,want:null,
     s.shield=this.jingle([900,1350],.12,.38);s.boss_appear=this.noise(.7,48,.65);s.boss_die=this.noise(.9,38,.72);
     s.new_wave=this.sweep(200,400,.18,'square',.28);s.wave_clear=this.jingle([440,660,880],.09,.36);
     s.game_over=this.sweep(560,70,.9,'square',.42,'slow');s.wall_crash=this.noise(.2,130,.58);
-    s.gnaw=this.noise(.08,150,.26);
+    s.gnaw=this.noise(.08,150,.26);s.boss_crash=this.noise(.45,60,.7);s.boss_boot=this.sweep(90,620,.6,'square',.2,'slow');
     s.hurt=this.sweep(420,110,.28,'square',.34);
     s.menu_select=this.jingle([523,659,784],.06,.42);s.victory=this.jingle([392,523,659,784,1047,1047],.1,.55);},
   genBgm(mode){
@@ -341,20 +341,28 @@ function spawnEnemy(){
 
 // ───────────── Boss：KERNEL PRIME ─────────────
 class Boss{
-  constructor(x,y){Object.assign(this,{x,y,size:BOSS_SIZE,hp:BOSS_HP,sh:10,angle:0,sum:300,rcd:300,tog:0,bcd:180,flash:0});}
+  constructor(x,y){Object.assign(this,{x,y,size:BOSS_SIZE,hp:BOSS_HP,sh:10,angle:0,sum:300,rcd:300,tog:0,bcd:180,flash:0,rest:0,kx:0,ky:0});}
   get phase(){const r=this.hp/BOSS_HP;return r>.6?1:r>.25?2:3;}
   get shield(){return this.sh>0&&this.phase===1;}
   get rect(){return box(this.x,this.y,this.size/2);}
   hurt(shieldDmg,bodyDmg){if(this.shield){this.sh=Math.max(0,this.sh-shieldDmg);this.flash=8;}else{this.hp=Math.max(0,this.hp-bodyDmg);this.flash=10;}}
   summon(kind){for(let i=0;i<2;i++){const[x,y]=safePos(this.x,this.y,150,420);G.portals.push({x,y,kind,t:30,a:0});}}
   shoot(a,s){G.bb.push({x:this.x,y:this.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:300,t:0});}
+  // 撞到玩家：反彈、當機 3 秒，再重新啟動
+  bump(p){if(this.rest>0)return;const d=dist(this.x,this.y,p.x,p.y)||1;this.rest=BOSS_REST;this.kx=(this.x-p.x)/d*9;this.ky=(this.y-p.y)/d*9;
+    SFX.play('boss_crash');burst((this.x+p.x)/2,(this.y+p.y)/2,WHITE,14,3,9,12,26,3);burst(this.x,this.y,RED,22,2,9,16,34,4);}
   update(tx,ty){
-    const ph=this.phase;this.angle+=ph<3?3:5;if(this.flash>0)this.flash--;
-    // 與 Python 版相同：每幀走兩步，第一步無視牆壁，所以 Boss 能穿牆，在牆裡時速度減半
-    const v=BOSS_SPEED*(ph===1?1.6:ph===2?1.4:3.2),dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy);
-    if(d>(ph===3?80:12)){                 // 前兩階段會貼上來撞人；第三階段比主角快，保持距離只用彈幕
-      this.x+=dx/d*v;this.y+=dy/d*v;moveW(this,dx/d*v,dy/d*v,G.walls);}
-    keepIn(this,this.size/2);
+    const ph=this.phase,spin=ph<3?3:5;if(this.flash>0)this.flash--;
+    if(this.rest>0){this.rest--;const t=BOSS_REST-this.rest;
+      this.x+=this.kx;this.y+=this.ky;this.kx*=.85;this.ky*=.85;keepIn(this,this.size/2);
+      this.angle+=this.rest>40?spin*3*Math.exp(-t/14):spin*2.2*(1-this.rest/40);          // 失控旋轉→停住→重新加速
+      if(this.rest>40&&t>20&&t%14===0)burst(this.x+rnd(-14,14),this.y+rnd(-14,14),pick([ORANGE,YELLOW]),3,1,4,8,18,2);
+      if(this.rest===40)SFX.play('boss_boot');
+      return;}
+    this.angle+=spin;
+    // 完全無視牆壁，也沒有最小追擊距離
+    const v=2*BOSS_SPEED*(ph===1?1.6:ph===2?1.4:3.2),dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy)||1,m=Math.min(v,d);
+    this.x+=dx/d*m;this.y+=dy/d*m;keepIn(this,this.size/2);
     if(--this.sum<=0){
       if(ph<3){this.sum=300;this.summon(ph===1?'chaser':'flanker');}
       else{this.sum=180;this.summon(this.tog?'flanker':'chaser');this.tog^=1;}}
@@ -362,16 +370,22 @@ class Boss{
     if(ph>1&&--this.bcd<=0){this.bcd=ph===2?180:120;
       if(ph===2)for(let i=0;i<5;i++)this.shoot(Math.atan2(dy,dx)+rad(-40+i*20),BB_SPD);
       else for(let i=0;i<8;i++)this.shoot(rad(i*45+this.angle),BB_SPD*1.3);}}
-  draw(tick){const{x,y,size:S}=this,h=S/2,k=this.hp/BOSS_HP,p=.5+.5*Math.sin(tick*.08);
+  draw(tick){const S=this.size,k=this.hp/BOSS_HP,p=.5+.5*Math.sin(tick*.08),R=this.rest,t=BOSS_REST-R,off=R>40,
+      shake=off?Math.max(0,16-t)*.4:R>0?(1-R/40)*1.6:0,x=this.x+Math.sin(t*2.6)*shake,y=this.y+Math.cos(t*3.1)*shake,
+      h=S/2*(off?1-.26*Math.exp(-t/7)*Math.cos(t*.55):R>0?1+.1*Math.sin((1-R/40)*Math.PI):1);       // 撞擊時壓扁回彈，重啟時鼓一下
+    if(off&&t<26){circle(WHITE,x,y,h+t*4.2,3,.8*(1-t/26));circle(RED,x,y,h+t*2.6,2,.7*(1-t/26));}
     if(this.flash>0)circle(WHITE,x,y,S,0,.7*this.flash/10);
     if(this.phase===3)circle(WHITE,x,y,S*2.5,0,60/255*Math.abs(Math.sin(tick*.15)));
     circle(k>.6?[180,20,20]:k>.25?[220,80,20]:[255,200,200],x,y,S*(1.3+.3*p),0,50*p/255);
-    const c=this.phase===3&&Math.floor(tick/6)%2===0?[255,220,220]:[80+175*k,10+30*k,10+30*k],q=ngon(x,y,h,8,this.angle);
+    const lit=this.phase===3&&Math.floor(tick/6)%2===0?[255,220,220]:[80+175*k,10+30*k,10+30*k],
+      c=off?dim(lit,t<14?1:t%46<3||t%46===6?.95:.38):lit,q=ngon(x,y,h,8,this.angle);
     poly([40,5,5],q);poly(c,q,3);poly(c,ngon(x,y,Math.max(10,h-10),8,this.angle+22.5),1);
     if(this.shield){const sp=.4+.6*Math.sin(tick*.12),sc=[Math.max(0,100*sp),Math.max(0,200*sp),255];
       for(let i=0;i<4;i++){const a=rad(this.angle*.5+i*90),s=ngon(x+Math.cos(a)*(h+20),y+Math.sin(a)*(h+20),10,4,this.angle);poly(sc,s);poly(WHITE,s,1);}
       g.globalAlpha=160/255;arc(CYAN,x,y,h+28,this.sh/10,3);g.globalAlpha=1;}
-    const w=S*2+20,bx=x-w/2,by=y+h+8;rect([60,0,0],bx,by,w,6);rect([255*k,50*(1-k),0],bx,by,w*k,6);rect(WHITE,bx,by,w,6,1);}
+    const w=S*2+20,bx=x-w/2,by=y+h+8;rect([60,0,0],bx,by,w,6);rect([255*k,50*(1-k),0],bx,by,w*k,6);rect(WHITE,bx,by,w,6,1);
+    if(R>0){const f=t/BOSS_REST,col=off?ORANGE:WHITE;circle([60,30,0],x,y,S/2+12,3);arc(col,x,y,S/2+12,f,3);          // 重啟進度環
+      text(off?'REBOOTING'+'.'.repeat(1+Math.floor(t/18)%3):'!! ONLINE !!',11,col,x-(off?33:0),by+11,off?0:.5);}}
 }
 const bossPos=()=>safePos(G.p.x,G.p.y,320,700,true,BOSS_SIZE);
 
@@ -495,7 +509,7 @@ function step(){
     floatText(f.x,f.y-10,m===1?`+${n}`:`+${n} x${m}!`,[GREEN,YELLOW,ORANGE,RED][m-1]);burst(f.x,f.y,f.c,12);
     if(Math.random()<PU_CHANCE){const[kind,label,c]=pick(PU);G.pus.push({x:f.x,y:f.y,kind,label,c,l:PU_LIFE,t:0});}
     return false;});
-  if(!G.files.length){G.walls=genWalls();for(const e of[p,...G.enemies,...G.bosses])pushOut(e,G.walls);
+  if(!G.files.length){G.walls=genWalls();for(const e of[p,...G.enemies])pushOut(e,G.walls);
     for(let i=0;i<FILE_COUNT;i++)G.files.push(newFile());}
   drop(G.pus,u=>{u.t++;if(--u.l<=0)return false;if(!hit(pr,box(u.x,u.y,PU_SIZE)))return true;
     SFX.play('powerup');if(u.kind==='SPEED')p.speedT=SPEED_DUR;else if(u.kind==='SHIELD')p.shield=true;else p.magT=MAGNET_DUR;
@@ -526,7 +540,7 @@ function step(){
 
   // 敵人碰撞
   if(!G.end)for(const e of G.enemies)if(!(e.stun>0)&&hit(pr,e.rect)&&hurt(e))break;
-  if(!G.end)for(const b of G.bosses)if(dist(p.x,p.y,b.x,b.y)<BOSS_SIZE/2+7&&hurt(b))break;       // 撞到 Boss 本體
+  if(!G.end)for(const b of G.bosses)if(dist(p.x,p.y,b.x,b.y)<BOSS_SIZE/2+7&&hurt()){b.bump(p);break;}       // 撞到 Boss 本體
   fx();G.tick++;}
 function fx(){
   drop(G.floats,f=>{f.y-=f.ui?.5:1.2;return--f.l>0;});
@@ -778,7 +792,7 @@ function drawTitle(){const t=sceneT,cx=W/2,cy=143,pulse=.65+.35*Math.sin(t*.045)
     text(d,13,on?[0,150,50]:[105,105,105],cx,y+(b?34:42),.5);if(b)text(`BEST ${String(b).padStart(5,'0')}`,13,on?YELLOW:[120,105,30],cx,y+53,.5);});
   text(touchUI?'[ TAP ]  Select a mode to start':'[ UP / DOWN ]  Select      [ ENTER ]  Confirm',13,[110,110,110],cx,H-44,.5);
   fullButton(W-166,14);fullNote(H-64);
-  text('BUG INVADER  v3 MOBILE  DEMO  |  2026',13,[80,80,80],cx,H-22,.5);}
+  text('BUG INVADER  v3 MOBILE  DEMO 1.1  |  2026',13,[80,80,80],cx,H-22,.5);}
 
 // ───────────── 版面：直拿手機時自動把畫面轉成橫向 ─────────────
 let scale=1,rot=false,bw=0,bh=0;
@@ -872,6 +886,8 @@ function frame(now){requestAnimationFrame(frame);acc+=Math.min(100,now-last);las
 // 直接開啟（非嵌入）時可「加到主畫面」，之後以全螢幕橫向啟動
 if(window.self===window.top)for(const[rel,href]of[['manifest','manifest.json'],['apple-touch-icon','icon-192.png']]){
   const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l);}
+// 遊戲自己的快取：有網路就一定拿最新版，離線才用上次存的
+if(window.self===window.top&&navigator.serviceWorker&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 SFX.want='title';layout();
 (document.fonts?document.fonts.load('700 20px Bug').catch(()=>{}):Promise.resolve()).then(()=>{curFont=0;requestAnimationFrame(t=>{last=t;frame(t);});});
 }
