@@ -116,6 +116,7 @@ const SFX={ctx:null,s:{},bgm:{},cur:null,want:null,
     s.shield=this.jingle([900,1350],.12,.38);s.boss_appear=this.noise(.7,48,.65);s.boss_die=this.noise(.9,38,.72);
     s.new_wave=this.sweep(200,400,.18,'square',.28);s.wave_clear=this.jingle([440,660,880],.09,.36);
     s.game_over=this.sweep(560,70,.9,'square',.42,'slow');s.wall_crash=this.noise(.2,130,.58);
+    s.gnaw=this.noise(.08,150,.26);
     s.hurt=this.sweep(420,110,.28,'square',.34);
     s.menu_select=this.jingle([523,659,784],.06,.42);s.victory=this.jingle([392,523,659,784,1047,1047],.1,.55);},
   genBgm(mode){
@@ -145,16 +146,31 @@ const SFX={ctx:null,s:{},bgm:{},cur:null,want:null,
 
 // ───────────── 牆（防火牆）─────────────
 class Wall{
-  constructor(x,y,w,h){Object.assign(this,{x,y,w,h,hp:3,crack:0});}
+  constructor(x,y,w,h){Object.assign(this,{x,y,w,h,hp:3,crack:0,bites:[]});}
   hit(){this.hp--;this.crack=12;burst(this.x+this.w/2,this.y+this.h/2,ORANGE,14,2,7,10,25,3);}
   draw(tick){const k=Math.max(0,this.hp)/3,{x,y,w,h}=this,b=[255*k,140*k,0];
     rect([80*k,10*k,0],x,y,w,h);
     g.beginPath();for(let i=y+Math.floor(tick/3)%8;i<y+h;i+=8){g.moveTo(x,i+.5);g.lineTo(x+w,i+.5);}
     g.lineWidth=1;g.strokeStyle=rgb([100*k,30*k,0]);g.stroke();
     rect(b,x,y,w,h,2);
+    if(this.bites.length)this.drawBites(b);
     if(this.crack>0)rect(WHITE,x,y,w,h,0,0,.7*this.crack/12);
     if(this.hp<3)for(let i=0;i<3;i++)rect(i<this.hp?b:[40,10,0],x+i*6+2,y+2,4,4);}
 }
+// 被啃出的缺口：三個相連的圓弧咬痕，隨深度變大
+Wall.prototype.drawBites=function(edge){const{x,y,w,h}=this;g.save();g.beginPath();g.rect(x-1,y-1,w+2,h+2);g.clip();
+  for(const pass of[2,0])for(const b of this.bites)for(const[o,k]of[[-11,.62],[0,1],[10,.72]]){
+    const f=b.ax==='y'?(b.dir>0?y:y+h):(b.dir>0?x:x+w),r=b.d*WALL_W*k+(b.d>0?2:0);if(r<=0)continue;
+    circle(pass?edge:DARK_BG,b.ax==='y'?b.pos+o:f,b.ax==='y'?f:b.pos+o,r+pass);}
+  g.restore();};
+// 啃穿：在咬痕處把牆分成兩段，太短的殘塊直接碎掉
+const GAP=36;
+function splitWall(w,b){const hz=b.ax==='y',s=hz?w.x:w.y,e=s+(hz?w.w:w.h),out=[];
+  for(const[i,j]of[[s,b.pos-GAP/2],[b.pos+GAP/2,e]]){const m=(i+j)/2,mid=hz?[m,w.y+w.h/2]:[w.x+w.w/2,m];
+    if(j-i<26){if(j>i)burst(...mid,ORANGE,10,1,4,12,28,3);continue;}
+    const q=hz?new Wall(i,w.y,j-i,w.h):new Wall(w.x,i,w.w,j-i);q.hp=w.hp;q.bites=w.bites.filter(t=>t!==b&&t.ax===b.ax&&t.pos>i&&t.pos<j);out.push(q);}
+  const at=hz?[b.pos,w.y+w.h/2]:[w.x+w.w/2,b.pos];burst(...at,ORANGE,22,1,5,14,32,4);
+  G.walls.splice(G.walls.indexOf(w),1,...out);b.broken=true;}
 const inWall=(x,y,h,ws)=>{const r=box(x,y,h);return ws.some(w=>hit(r,w));};
 function genWalls(){
   const count=22,ws=[];
@@ -218,8 +234,77 @@ class Enemy{
     poly(E_DARK,p);poly(c,p,2);
     if(!(this.stun>0)){line(c,x-4,y,x+4,y);line(c,x,y-4,x,y+4);}this.top();}
 }
+// Chaser（方形）：直線追；被牆擋住約 2 秒後開始啃牆，啃穿就鑽過去
+const BITE=26;                                   // 一口的週期（幀）：張嘴後仰 → 撲咬 → 咀嚼
+class Chaser extends Enemy{
+  constructor(x,y,i){super(x,y,i);Object.assign(this,{stuck:0,bite:null,t:0,thru:0,ax:'x',dir:1});}
+  ahead(dx,dy,ws){const h=this.size/2,X=['x',Math.sign(dx)||1],Y=['y',Math.sign(dy)||1];
+    for(const[ax,dir]of Math.abs(dx)>Math.abs(dy)?[X,Y]:[Y,X]){
+      const q=box(this.x+(ax==='x'?dir*2.5:0),this.y+(ax==='y'?dir*2.5:0),h),w=ws.find(w=>hit(q,w));if(w)return{w,ax,dir};}
+    return null;}
+  get face(){return this.ax==='x'?(this.dir>0?0:180):(this.dir>0?90:-90);}
+  turn(k){let d=((this.face-this.angle)%90+90)%90;if(d>45)d-=90;this.angle+=d*k;}      // 菱形每 90 度對稱，轉最短的角度對準牆
+  go(a,v,ws){moveW(this,this.ax==='x'?a*v:0,this.ax==='y'?a*v:0,ws);}
+  update(tx,ty,s,ws){
+    if(this.stun>0){this.bite=null;this.thru=0;super.update(tx,ty,s,ws);return;}
+    if(this.bite){this.gnaw(tx,ty,ws);return;}
+    if(this.thru>0){this.thru--;this.angle+=4;this.go(this.dir,this.speed(s)*1.15,ws);return;}
+    const ox=this.x,oy=this.y,dx=tx-ox,dy=ty-oy,d=Math.hypot(dx,dy)||1,v=this.speed(s),u=this.vel(tx,ty,s);
+    moveW(this,u[0],u[1],ws);
+    const a=((this.x-ox)*dx+(this.y-oy)*dy)/d<v*.35&&this.ahead(dx,dy,ws);
+    if(!a){this.stuck=Math.max(0,this.stuck-2);this.angle+=4;return;}
+    this.stuck++;this.ax=a.ax;this.dir=a.dir;
+    const w=a.w;
+    if(a.ax==='x'?w.w>w.h+4:w.h>w.w+4){                   // 正對著牆的短邊：往旁邊讓一步就過去了
+      const side=a.ax==='x'?this.y-w.y-w.h/2:this.x-w.x-w.w/2,m=(side<0?-1:1)*v;moveW(this,a.ax==='y'?m:0,a.ax==='x'?m:0,ws);this.angle+=4;return;}
+    if(this.stuck<70)this.angle+=4*(1-this.stuck/90);else this.turn(.12);                  // 轉速漸慢，最後對準牆面
+    if(this.stuck>=120){const pos=a.ax==='y'?this.x:this.y;
+      this.bite=w.bites.find(b=>b.ax===a.ax&&b.dir===a.dir&&Math.abs(b.pos-pos)<24);
+      if(!this.bite)w.bites.push(this.bite={ax:a.ax,dir:a.dir,pos,d:0,broken:false});
+      this.t=rint(0,8);}}
+  gnaw(tx,ty,ws){const b=this.bite,w=ws.find(w=>w.bites.includes(b));this.turn(.3);
+    if(b.broken){this.bite=null;this.stuck=0;this.thru=70;return;}
+    const o=b.ax==='x',past=w&&((o?tx-w.x-w.w/2:ty-w.y-w.h/2)*b.dir>0);
+    if(!past||dist(o?w.x+w.w/2:b.pos,o?b.pos:w.y+w.h/2,this.x,this.y)>50){this.bite=null;this.stuck=0;return;}   // 牆沒了或玩家繞回來了
+    const at=o?this.y:this.x,m=clamp(b.pos-at,-.6,.6);moveW(this,o?0:m,o?m:0,ws);
+    if(++this.t%BITE===17){b.d=Math.min(1,b.d+.2);const f=b.d*WALL_W*.8,
+        bx=o?(b.dir>0?w.x+f:w.x+w.w-f):b.pos,by=o?b.pos:(b.dir>0?w.y+f:w.y+w.h-f);
+      burst(bx,by,ORANGE,7,1,3.6,12,26,3,rad(this.face+180));burst(bx,by,[150,60,0],4,.5,2,14,30,2);
+      if(onScreen(bx,by))SFX.play('gnaw');
+      if(b.d>=.99)splitWall(w,b);}}
+  draw(tick){if(!this.bite||this.stun>0){super.draw(tick);return;}
+    const c=this.t%BITE,h=this.size/2*1.2,smooth=k=>k*k*(3-2*k);let lunge,open;
+    if(c<13){const k=smooth(c/13);lunge=-6*k;open=33*k;}                    // 後仰張嘴
+    else if(c<17){const k=(c-13)/4;lunge=-6+12*k;open=33*(1-k*k);}          // 撲上去咬
+    else{const k=(c-17)/(BITE-17);lunge=6*(1-smooth(k));open=9*Math.abs(Math.sin(k*Math.PI*2))*(1-k);}  // 咀嚼、退回
+    const q=this.bite.d*WALL_W*.75+lunge,wob=c>=17?Math.sin(c*2.4)*1.1:0,o=this.ax==='x',
+      x=this.x+(o?q*this.dir:wob),y=this.y+(o?wob:q*this.dir),col=this.color(),sx=this.x,sy=this.y;
+    this.x=x;this.y=y;this.base(tick);
+    g.save();g.translate(x,y);g.rotate(rad(this.face));                     // 菱形從中間裂成上下顎
+    for(const k of[-1,1]){const a=rad(open*k),C=Math.cos(a),D=Math.sin(a),R=([i,j])=>[-h+(i+h)*C-j*D,(i+h)*D+j*C];
+      const jaw=[[-h,0],[0,h*k],[h,0]].map(R);poly(E_DARK,jaw);poly(col,jaw,2);
+      if(open>6)poly(WHITE,[[h*.75,0],[h*.35,0],[h*.55,-3*k]].map(R));}
+    g.restore();this.top();this.x=sx;this.y=sy;}
+}
+// 從 (ax,ay) 到 (bx,by) 之間第一面擋路的牆
+function wallBetween(ax,ay,bx,by,h){const n=Math.ceil(dist(ax,ay,bx,by)/8);
+  for(let i=1;i<=n;i++){const q=box(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,h),w=G.walls.find(w=>hit(q,w));if(w)return w;}return null;}
+// Flanker（三角形）：側面包抄；有牆擋路時沿牆角繞過去
 class Flanker extends Enemy{
-  constructor(x,y,i){super(x,y,i,5,22);this.side=pick([-1,1]);}
+  constructor(x,y,i){super(x,y,i,5,22);Object.assign(this,{side:pick([-1,1]),wp:null,age:0,re:rint(0,8),vx:0,vy:0});}
+  plan(tx,ty){const h=this.size/2,{x,y}=this,w=wallBetween(x,y,tx,ty,h-1);
+    if(!w){this.wp=null;return;}
+    if(this.wp&&this.age<240&&dist(x,y,...this.wp)>7&&!wallBetween(x,y,...this.wp,h-1))return;
+    const last=this.wp,m=h+6;this.age=0;this.wp=null;let best=1e9;
+    for(const near of[[w],G.walls]){for(const q of near)for(const cx of[q.x-m,q.x+q.w+m])for(const cy of[q.y-m,q.y+q.h+m]){
+        const d=dist(x,y,cx,cy);if(d<9||d>420||cx<h||cy<h||cx>WW-h||cy>WH-h||inWall(cx,cy,h,G.walls))continue;
+        const cost=d+dist(cx,cy,tx,ty)+(last&&dist(cx,cy,...last)<9?200:0);
+        if(cost<best&&!wallBetween(x,y,cx,cy,h-1)){best=cost;this.wp=[cx,cy];}}
+      if(this.wp)break;}}
+  update(tx,ty,s,ws){if(this.stun>0){super.update(tx,ty,s,ws);return;}
+    this.angle+=4;this.age++;if(--this.re<=0||(this.wp&&dist(this.x,this.y,...this.wp)<7)){this.re=8;this.plan(tx,ty);}
+    const v=this.wp?this.toward(...this.wp,s,.04):this.vel(tx,ty,s);
+    this.vx+=(v[0]-this.vx)*.22;this.vy+=(v[1]-this.vy)*.22;moveW(this,this.vx,this.vy,ws);}      // 平滑轉向，轉角走弧線
   speed(s){return Math.min(ENEMY_MAX_SPEED+.25,ENEMY_BASE_SPEED+.3+s*ENEMY_SPEED_SCALE);}
   vel(tx,ty,s){const dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy);if(d<1)return[0,0];
     return this.toward(tx-dy/d*70*this.side,ty+dx/d*70*this.side,s,.15);}
@@ -246,7 +331,7 @@ class Rusher extends Enemy{
     this.base(tick);const p=ngon(x,y,h,6,this.angle);
     poly(this.rush>0?[255,120,120]:E_DARK,p);poly(c,p,2);poly(c,ngon(x,y,Math.max(6,h-6),6,this.angle+30),1);this.top();}
 }
-const KINDS={chaser:Enemy,flanker:Flanker,rusher:Rusher};
+const KINDS={chaser:Chaser,flanker:Flanker,rusher:Rusher};
 function spawnEnemy(){
   const n=G.wave,r=Math.random();let k='chaser';
   if(n>3&&n<=6)k=r<.55?'chaser':'flanker';
@@ -371,7 +456,7 @@ function step(){
     if(l.pull>0){if(!--l.pull)l.rep=LURE_REPEL;}else l.rep--;
     const sp=l.pull>0?LURE_PULL_SPD:l.rep>0?-LURE_REPEL_SPD:0;
     if(sp)for(const e of G.enemies){const d=dist(l.x,l.y,e.x,e.y);if(e.stun>0||d>LURE_RADIUS)continue;
-      e.lured=true;if(d>=1)moveW(e,(l.x-e.x)/d*sp,(l.y-e.y)/d*sp,G.walls);}}
+      e.lured=true;e.bite=e.wp=null;e.stuck=e.thru=0;if(d>=1)moveW(e,(l.x-e.x)/d*sp,(l.y-e.y)/d*sp,G.walls);}}
   drop(G.lures,l=>l.pull>0||l.rep>0);
 
   for(const e of G.enemies){if(e.lured)e.angle+=4;else e.update(p.x,p.y,G.score,G.walls);keepIn(e,e.size/2);}
@@ -652,7 +737,7 @@ const MODES=[['challenge','[ CHALLENGE MODE ]','Survive 10 Waves  |  Defeat the 
              ['endless_pure','[ PURE  ENDLESS ]','Infinite Waves  |  No Boss']];
 const HELP_T=[['STICK','Move'],['FAR PUSH','Overclock Sprint'],['LASER','Hold: fire ahead'],['BOMB','Drag to aim'],['DASH','Teleport'],['EMP','Stun'],['LURE','Distract'],['CANCEL','Hold skill, slide']];
 const HELP_K=[['WASD','Move'],['SHIFT','Overclock Sprint'],['LMB','Laser'],['RMB','Bomb'],['SPACE','Teleport'],['Q','EMP (Stun)'],['E','Lure (Distract)'],['TAB','Pause']];
-const THREATS=[['CHASER',4,0,'HP 3  Direct Chase'],['FLANKER',3,-90,'HP 5  Flank Attack'],['RUSHER',6,0,'HP 8  Breaks Walls']];
+const THREATS=[['CHASER',4,0,'HP 3  Gnaws Walls'],['FLANKER',3,-90,'HP 5  Goes Around'],['RUSHER',6,0,'HP 8  Breaks Walls']];
 let sel=0,typed=0,sceneT=0,scene='title',starting=0,noise=null;
 const dust=Array.from({length:80},()=>({x:Math.random(),y:rnd(0,H),v:rnd(.4,1.4),a:rnd(30,160)/255,s:pick([1,1,2])}));
 function choose(i){if(starting)return;sel=i;starting=14;SFX.play('menu_select');if(touchUI)wantFull='auto';}
