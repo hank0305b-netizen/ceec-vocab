@@ -41,6 +41,7 @@ const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
 const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=180;
+const VERSION='1.3';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
@@ -593,6 +594,7 @@ function hud(){
   text(`SCORE: ${String(G.score).padStart(5,'0')}`+(m>1?`  x${m}`:''),F,[GREEN,YELLOW,ORANGE,RED][m-1],12,4);
   text('HP',S,low,12,29);for(let i=0;i<PLAYER_HP;i++)gem(low,43+i*20,36,8,i<p.hp);text(mmss(sec),S,CYAN,112,29);
   const spd=Math.min(ENEMY_MAX_SPEED,ENEMY_BASE_SPEED+G.score*ENEMY_SPEED_SCALE)/ENEMY_BASE_SPEED,st=G.enemies.filter(e=>e.stun>0).length,all=st>0&&st===G.enemies.length;
+  text('v'+VERSION,12,[110,130,110],W-34,107,.5);
   text(all?'EMP ACTIVE - SLOWED!':`ANTIVIRUS SPD: ${spd.toFixed(2)}x`,S,all?CYAN:spd<2?GREEN:spd<3?YELLOW:RED,W/2,6,.5);
   text(`THREATS: ${G.enemies.length-st}`+(st?`  [${st} STUNNED]`:''),F,st?CYAN:RED,W-12,3,1);
   const wt=`WAVE: ${G.wave}`,ww=tw(F,wt),k=G.waveT/WAVE_INTERVAL;text(wt,F,YELLOW,W-12,22,1);
@@ -793,7 +795,7 @@ function drawTitle(){const t=sceneT,cx=W/2,cy=143,pulse=.65+.35*Math.sin(t*.045)
     text(d,13,on?[0,150,50]:[105,105,105],cx,y+(b?34:42),.5);if(b)text(`BEST ${String(b).padStart(5,'0')}`,13,on?YELLOW:[120,105,30],cx,y+53,.5);});
   text(touchUI?'[ TAP ]  Select a mode to start':'[ UP / DOWN ]  Select      [ ENTER ]  Confirm',13,[110,110,110],cx,H-44,.5);
   fullButton(W-166,14);fullNote(H-64);
-  text('BUG INVADER  v3 MOBILE  DEMO 1.2  |  2026',13,[80,80,80],cx,H-22,.5);}
+  text('BUG INVADER  v3 MOBILE  DEMO '+VERSION+'  |  2026',13,[80,80,80],cx,H-22,.5);}
 
 // ───────────── 版面：直拿手機時自動把畫面轉成橫向 ─────────────
 let scale=1,rot=false,bw=0,bh=0;
@@ -889,6 +891,11 @@ if(window.self===window.top)for(const[rel,href]of[['manifest','manifest.json'],[
   const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l);}
 // 遊戲自己的快取：有網路就一定拿最新版，離線才用上次存的
 if(window.self===window.top&&navigator.serviceWorker&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+// 自動更新：開啟時、從背景切回來時檢查；有新版就在標題畫面重新載入（不會打斷正在玩的一局）
+if(window.self===window.top&&location.protocol.startsWith('http')){let next=null;
+  const check=()=>fetch('version.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();next=/^[\d.]+$/.test(t)&&t!==VERSION?t:null;}).catch(()=>{});
+  check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});setInterval(check,300000);
+  setInterval(()=>{if(!next||scene!=='title'||starting)return;try{if(sessionStorage.bugUpdate===next)return;sessionStorage.bugUpdate=next;}catch(e){return;}location.reload();},1000);}
 SFX.want='title';layout();
 (document.fonts?document.fonts.load('700 20px Bug').catch(()=>{}):Promise.resolve()).then(()=>{curFont=0;requestAnimationFrame(t=>{last=t;frame(t);});});
 }
