@@ -40,7 +40,7 @@ const CD_DASH=180, CD_EMP=360, CD_LURE=240, DASH_DIST=240, EMP_RADIUS=160, EMP_S
 const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_SPD=6;
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
-const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.56, BB_SPD=3.2;
+const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2;
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
@@ -321,7 +321,7 @@ class Rusher extends Enemy{
       for(const w of ws)if(hit(this.rect,w)){if(!this.snd){SFX.play('wall_crash');this.snd=true;}w.hit();}
       drop(ws,w=>w.hp>0);
       if(!this.rush)pushOut(this,ws);
-    }else if(this.charge>0){if(!--this.charge){this.rush=30;this.cd=150;this.snd=false;
+    }else if(this.charge>0){if(!--this.charge){this.rush=38;this.cd=150;this.snd=false;
         const dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy)||1;this.vx=dx/d*5.5;this.vy=dy/d*5.5;}
     }else if(dist(this.x,this.y,tx,ty)<200&&!this.cd)this.charge=40;
     else{const v=this.vel(tx,ty,s);moveW(this,v[0],v[1],ws);}}
@@ -352,7 +352,8 @@ class Boss{
     const ph=this.phase;this.angle+=ph<3?3:5;if(this.flash>0)this.flash--;
     // 與 Python 版相同：每幀走兩步，第一步無視牆壁，所以 Boss 能穿牆，在牆裡時速度減半
     const v=BOSS_SPEED*(ph===1?1.6:ph===2?1.4:3.2),dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy);
-    if(d>80){this.x+=dx/d*v;this.y+=dy/d*v;moveW(this,dx/d*v,dy/d*v,G.walls);}
+    if(d>(ph===3?80:12)){                 // 前兩階段會貼上來撞人；第三階段比主角快，保持距離只用彈幕
+      this.x+=dx/d*v;this.y+=dy/d*v;moveW(this,dx/d*v,dy/d*v,G.walls);}
     keepIn(this,this.size/2);
     if(--this.sum<=0){
       if(ph<3){this.sum=300;this.summon(ph===1?'chaser':'flanker');}
@@ -420,7 +421,7 @@ function hurt(push){const p=G.p;            // 回傳 true = 這一下有被處�
   else{p.hp--;p.inv=HIT_INVULN;burst(p.x,p.y,GREEN,30,2,8,15,35,4);
     if(p.hp>0){SFX.play('hurt');floatText(p.x,p.y-20,'-1 HP',RED);}
     else{G.end=1;SFX.music(null);SFX.play('game_over');}}
-  if(push){const d=dist(push.x,push.y,p.x,p.y)||1;for(let i=0;i<12;i++)moveW(push,(push.x-p.x)/d*5,(push.y-p.y)/d*5,G.walls);keepIn(push,push.size/2);}
+  if(push){const d=dist(push.x,push.y,p.x,p.y)||1,ux=(push.x-p.x)/d*5,uy=(push.y-p.y)/d*5;for(let i=0;i<12;i++)moveW(push,ux,uy,G.walls);keepIn(push,push.size/2);}
   return true;}
 
 function nextWave(){
@@ -525,6 +526,7 @@ function step(){
 
   // 敵人碰撞
   if(!G.end)for(const e of G.enemies)if(!(e.stun>0)&&hit(pr,e.rect)&&hurt(e))break;
+  if(!G.end)for(const b of G.bosses)if(dist(p.x,p.y,b.x,b.y)<BOSS_SIZE/2+7&&hurt(b))break;       // 撞到 Boss 本體
   fx();G.tick++;}
 function fx(){
   drop(G.floats,f=>{f.y-=f.ui?.5:1.2;return--f.l>0;});
@@ -755,6 +757,7 @@ function drawTitle(){const t=sceneT,cx=W/2,cy=143,pulse=.65+.35*Math.sin(t*.045)
   glow(T.slice(0,Math.min(3,typed))+(typed<=3?cur:''),x0+(t%12===0?pick([-1,0,0,0,1]):0),GREEN);
   if(typed>3)glow(T.slice(4,typed)+cur,x0+tw(80,'BUG '),CYAN);
   if(typed===11)text('[ INFECT  THE  SYSTEM ]',20,dim(GREEN_DIM,clamp((t-43)*4/255,0,1)),cx,cy-20,.5);
+  {const x=cx+205,y=cy-29,w=118;rect([40,28,0],x,y,w,34,0,4,.8);corner(x,y,w,34,YELLOW,9);text('DEMO',20,YELLOW,x+w/2,y+7,.5);}
   const fx=cx-340,fy=cy-125;corner(fx,fy,680,160,GREEN_DIM,20);line([0,80,30],fx+t*3%680,fy,fx+t*3%680,fy+160);
   const sy=cy+50;line(GREEN_DARK,cx-300,sy,cx+300,sy);
   for(let i=0;i<600;i+=18)if((Math.floor(cx)-300+i+t*2)%36<18)rect(GREEN_DIM,cx-300+i,sy-1,8,3);
@@ -775,7 +778,7 @@ function drawTitle(){const t=sceneT,cx=W/2,cy=143,pulse=.65+.35*Math.sin(t*.045)
     text(d,13,on?[0,150,50]:[105,105,105],cx,y+(b?34:42),.5);if(b)text(`BEST ${String(b).padStart(5,'0')}`,13,on?YELLOW:[120,105,30],cx,y+53,.5);});
   text(touchUI?'[ TAP ]  Select a mode to start':'[ UP / DOWN ]  Select      [ ENTER ]  Confirm',13,[110,110,110],cx,H-44,.5);
   fullButton(W-166,14);fullNote(H-64);
-  text('BUG INVADER  v3 MOBILE  |  2026',13,[80,80,80],cx,H-22,.5);}
+  text('BUG INVADER  v3 MOBILE  DEMO  |  2026',13,[80,80,80],cx,H-22,.5);}
 
 // ───────────── 版面：直拿手機時自動把畫面轉成橫向 ─────────────
 let scale=1,rot=false,bw=0,bh=0;
