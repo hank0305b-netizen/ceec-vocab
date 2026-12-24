@@ -41,11 +41,12 @@ const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
 const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
-const VERSION='1.8';                            // 改版時要和 version.txt 一起改
+const VERSION='1.9';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
 const LOCK_CONE = 45*Math.PI/180;    // 滑動鎖定：滑動方向左右各 45° 內的敵人
+const LOCK_RANGE=LASER_SPEED*LASER_LIFE-20;      // 雷射打得到的距離內都能鎖，包括畫面外
 const LASER_HOLD=10, BURST=2, BURST_GAP=5, KILL_AMMO=1;   // 按住幾幀後開始連射；滑動攻擊一次幾發、間隔幾幀
 const FIRE_CD  = 10;                 // 按住雷射鍵的連射間隔（幀）
 
@@ -398,7 +399,7 @@ const FILES=[['SYS',CYAN,10],['EXE',YELLOW,15],['DAT',GREEN,10],['DLL',ORANGE,20
 const newFile=()=>{const[x,y]=safePos(G.p.x,G.p.y,130),[label,c,score]=pick(FILES);return{x,y,label,c,score,bob:rnd(0,TAU)};};
 function newGame(mode){
   G={mode,score:0,tick:0,paused:false,resume:-1,wave:1,waveT:0,clearT:-1,combo:0,comboT:0,bossOn:false,cleared:false,end:0,
-    walls:[],parts:[],floats:[],lures:[],lasers:[],bombs:[],pus:[],files:[],enemies:[],bosses:[],bb:[],portals:[],target:null,lock:null,lockT:99,lockOut:0,burst:null,tap:false,
+    walls:[],parts:[],floats:[],lures:[],lasers:[],bombs:[],pus:[],files:[],enemies:[],bosses:[],bb:[],portals:[],target:null,lock:null,lockT:99,lockOut:0,lockDir:0,lockSeen:[],burst:null,tap:false,
     p:{x:WW/2,y:WH/2,size:PLAYER_SIZE,hp:PLAYER_HP,inv:0,trail:[],dashTrail:[],dashCd:0,dashF:0,stamina:STAMINA_MAX,sprint:false,
        empCd:0,empR:-1,empA:0,lureCd:0,ammo:AMMO_MAX,laserCd:0,ammoT:0,bombs:BOMB_MAX,bombT:0,speedT:0,shield:false,magT:0,dx:1,dy:0}};
   G.walls=genWalls();moveCam(true);for(let i=0;i<FILE_COUNT;i++)G.files.push(newFile());for(let i=0;i<4;i++)spawnEnemy();
@@ -427,29 +428,27 @@ function throwBomb(tx,ty){const p=G.p;if(!p.bombs)return;p.bombs--;
   tx=clamp(tx,0,WW);ty=clamp(ty,0,WH);const d=dist(tx,ty,p.x,p.y)||1;
   G.bombs.push({x:p.x,y:p.y,tx,ty,vx:(tx-p.x)/d*BOMB_SPD,vy:(ty-p.y)/d*BOMB_SPD,fuse:-1,trail:[],t:0});SFX.play('bomb_throw');}
 
-// 瞄準：滑動鎖定的敵人優先；沒有鎖定時自動選最近的，被牆擋住的排在後面
+// 瞄準：只打手動鎖定的敵人；沒有鎖定就往面對的方向直射，不會自動瞄準
 function blocked(ax,ay,bx,by){const n=Math.ceil(dist(ax,ay,bx,by)/12);
   for(let i=1;i<n;i++)if(inWall(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,6,G.walls))return true;return false;}
-function findTarget(){const p=G.p,all=[...G.enemies,...G.bosses];
-  if(!lockMode)return null;
-  if(G.lock){                                    // 跑出畫面 1.5 秒內回來，鎖定會接回去
-    if(!all.includes(G.lock)||G.lockOut>90)G.lock=null;
-    else if(onScreen(G.lock.x,G.lock.y,G.lock.size)){G.lockOut=0;return G.lock;}else G.lockOut++;}
-  let best=null,bs=1e9;
-  for(const e of all){if(!onScreen(e.x,e.y,e.size/2))continue;
-    let s=dist(p.x,p.y,e.x,e.y);if(e===G.target)s*=.8;if(blocked(p.x,p.y,e.x,e.y))s+=2000;
-    if(s<bs){bs=s;best=e;}}
-  return best;}
-// 滑動鎖定：從主角往滑動方向找敵人。再往同一個方向滑一次，就換成那個方向的另一隻
+function findTarget(){const p=G.p,e=G.lock;if(!e)return null;
+  if(!lockMode||!(G.enemies.includes(e)||G.bosses.includes(e)))return G.lock=null;
+  if(dist(p.x,p.y,e.x,e.y)<=LOCK_RANGE+40)G.lockOut=0;else if(++G.lockOut>90)return G.lock=null;       // 超出射程 1.5 秒才解除
+  return e;}
+// 滑動鎖定：從主角往滑動方向找敵人，方向越準越優先，差不多準才比遠近。
+// 3 秒內往同一個方向再滑，會依序換成那個方向還沒選過的敵人
+const turn=(a,b)=>{const k=Math.abs(a-b)%TAU;return k>Math.PI?TAU-k:k;};
 function swipeLock(o,min=24){const p=G.p,dx=o.x-o.sx,dy=o.y-o.sy;if(Math.hypot(dx,dy)<min)return;
-  const a=Math.atan2(dy,dx),find=skip=>{let best=null,bs=1e9;
-    for(const e of[...G.enemies,...G.bosses]){if(e===skip||!onScreen(e.x,e.y,e.size/2))continue;
-      let k=Math.abs(Math.atan2(e.y-p.y,e.x-p.x)-a);if(k>Math.PI)k=TAU-k;if(k>LOCK_CONE)continue;
-      let s=dist(p.x,p.y,e.x,e.y)*(1+k*3);if(o.on&&e===G.lock)s*=.8;if(s<bs){bs=s;best=e;}}
+  const a=Math.atan2(dy,dx),find=()=>{let best=null,bs=1e9;
+    for(const e of[...G.enemies,...G.bosses]){const d=dist(p.x,p.y,e.x,e.y),k=turn(Math.atan2(e.y-p.y,e.x-p.x),a);
+      if(d>LOCK_RANGE||k>LOCK_CONE||G.lockSeen.includes(e))continue;
+      const q=k/rad(10)+d/400+(onScreen(e.x,e.y)?0:1)-(o.on&&e===G.lock?.5:0);if(q<bs){bs=q;best=e;}}
     return best;};
-  if(!o.on){o.on=true;const was=G.lock;o.skip=was&&find()===was?was:null;}
-  const e=find(o.skip)||find();if(!e||e===G.lock)return;
-  G.lock=G.target=e;G.lockT=G.lockOut=0;SFX.play('lock');}
+  if(!o.on){const again=G.lock&&G.lockT<180&&turn(a,G.lockDir)<rad(30);
+    if(!again)G.lockSeen=[];if(G.lock&&(again||find()===G.lock))G.lockSeen.push(G.lock);G.lockDir=a;}
+  else if(turn(a,G.lockDir)>rad(30)){G.lockSeen=[];G.lockDir=a;}                                       // 手指轉到別的方向：重新選
+  let e=find();if(!e&&G.lockSeen.length){G.lockSeen=[];e=find();}o.on=true;
+  if(e&&e!==G.lock){G.lock=G.target=e;G.lockT=G.lockOut=0;SFX.play('lock');}}
 function aimPoint(){const p=G.p;if(mouse.on)return{x:mouse.x+cam.x,y:mouse.y-HUD_H+cam.y};if(G.target)return G.target;return{x:p.x+p.dx*170,y:p.y+p.dy*170};}
 
 function hurt(push){const p=G.p;            // 回傳 true = 這一下有被處理
@@ -648,7 +647,9 @@ function minimap(){const p=G.p,w=160,h=w*WH/WW,x=12,y=HUD_H+10,k=w/WW;
 function threats(){const cx=W/2,cy=HUD_H+(H-HUD_H)/2,hw=W/2-16,hh=(H-HUD_H)/2-16;
   for(const e of[...G.enemies,...G.bosses]){if(onScreen(e.x,e.y,8))continue;const boss=e.size===BOSS_SIZE;
     const dx=e.x-cam.x-cx,dy=e.y-cam.y+HUD_H-cy,k=Math.min(hw/Math.abs(dx||1),hh/Math.abs(dy||1)),far=dist(e.x,e.y,G.p.x,G.p.y);
-    g.globalAlpha=clamp(1.35-far/1000,.3,1);poly(boss?WHITE:E_RED,ngon(cx+dx*k,cy+dy*k,boss?13:9,3,Math.atan2(dy,dx)*180/Math.PI));g.globalAlpha=1;}}
+    const q=ngon(cx+dx*k,cy+dy*k,boss?13:9,3,Math.atan2(dy,dx)*180/Math.PI);
+    g.globalAlpha=clamp(1.35-far/1000,.3,1);poly(boss?WHITE:E_RED,q);g.globalAlpha=1;
+    if(e===G.lock){poly(WHITE,q,2);corner(cx+dx*k-14,cy+dy*k-14,28,28,WHITE,8);}}}                   // 鎖定的敵人在畫面外
 const mmss=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
 function bossHud(){const b=G.mode==='challenge'&&G.bosses[0];if(!b)return;
   const w=Math.min(500,W-420),x=W/2-w/2,y=HUD_H+26,k=b.hp/BOSS_HP;
@@ -666,7 +667,7 @@ const STICK_R=84, SPRINT_R=134, SPRINT_HOLD=8, stick={id:null,x:0,y:0,dx:0,dy:0,
 // 按住技能鍵＝預覽，放開＝施放，拖到 CANCEL（或拖出去再拖回按鈕）＝取消
 const held={id:null,k:null,x:0,y:0,sx:0,sy:0,far:false};
 // laser：雷射鍵上的手指；swipe：LOCK 模式下在右半邊空白處滑動，也能換鎖定
-const laser={id:null,x:0,y:0,sx:0,sy:0,far:false,t:0,on:false,skip:null}, swipe={id:null,x:0,y:0,sx:0,sy:0,on:false,skip:null};
+const laser={id:null,x:0,y:0,sx:0,sy:0,far:false,t:0,on:false}, swipe={id:null,x:0,y:0,sx:0,sy:0,on:false};
 // 武器模式：LOCK＝準心咬住敵人，在雷射鍵上滑動換目標；AIM＝拖曳瞄準、放開射擊
 let lockMode=store.get('weapon')!=='aim';
 function setMode(lock){lockMode=lock;store.set('weapon',lock?'lock':'aim');laser.id=swipe.id=null;laser.far=false;
@@ -882,12 +883,12 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();SFX.unlock();
   // 右側按鈕：取最近的一顆，判定範圍略大於圖案
   let best=null,bd=1e9;for(const[k,[x,y,r]]of Object.entries(pads())){const d=dist(q.x,q.y,x,y)-r;if(d<bd){bd=d;best=k;}}
   if(bd<14){
-    if(best==='fire'){if(laser.id===null)Object.assign(laser,{id:e.pointerId,x:q.x,y:q.y,sx:q.x,sy:q.y,far:false,t:0,on:false,skip:null});return;}
+    if(best==='fire'){if(laser.id===null)Object.assign(laser,{id:e.pointerId,x:q.x,y:q.y,sx:q.x,sy:q.y,far:false,t:0,on:false});return;}
     if(best==='mode'){setMode(!lockMode);return;}
     if(G.resume>=0)return;
     if(held.id===null&&ready(best))Object.assign(held,{id:e.pointerId,k:best,x:q.x,y:q.y,sx:q.x,sy:q.y,far:false});return;}
   if(q.x<W*.5&&stick.id===null)Object.assign(stick,{id:e.pointerId,x:q.x,y:q.y,dx:0,dy:0,hold:0,run:false});
-  else if(q.x>=W*.5&&lockMode&&swipe.id===null)Object.assign(swipe,{id:e.pointerId,x:q.x,y:q.y,sx:q.x,sy:q.y,on:false,skip:null});
+  else if(q.x>=W*.5&&lockMode&&swipe.id===null)Object.assign(swipe,{id:e.pointerId,x:q.x,y:q.y,sx:q.x,sy:q.y,on:false});
 });
 cv.addEventListener('pointermove',e=>{const q=pos(e);
   if(e.pointerType==='mouse'){mouse.x=q.x;mouse.y=q.y;}
