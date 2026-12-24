@@ -9,7 +9,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['name', 'ms', 'score', 'pid', 'ver', 'at'])
         && request.resource.data.keys().hasOnly(['name', 'ms', 'score', 'pid', 'ver', 'at'])
         && request.resource.data.name is string
-        && request.resource.data.name.matches('^[A-Z0-9]{1,8}$')
+        && request.resource.data.name.matches('^[A-Za-z0-9\\p{Han}_-]([A-Za-z0-9\\p{Han} _-]{0,13}[A-Za-z0-9\\p{Han}_-])?$')
         && request.resource.data.ms is int
         && request.resource.data.ms >= 60000
         && request.resource.data.ms <= 3600000
