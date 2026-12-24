@@ -36,12 +36,12 @@ const BLACK=[0,0,0], DARK_BG=[8,12,8], GREEN=[0,255,70], GREEN_DIM=[0,120,40], G
 const PLAYER_SIZE=18, PLAYER_SPEED=2.8, SPRINT_MUL=1.75, PLAYER_HP=3, HIT_INVULN=90;
 const FILE_SIZE=14, FILE_COUNT=16;
 const ENEMY_BASE_SPEED=.7, ENEMY_SPEED_SCALE=.0009, ENEMY_MAX_SPEED=2.4;
-const CD_DASH=180, CD_EMP=360, CD_LURE=240, DASH_DIST=240, EMP_RADIUS=160, EMP_STUN=150;
+const CD_DASH=180, CD_EMP=360, CD_LURE=240, DASH_DIST=180, EMP_RADIUS=160, EMP_STUN=150;
 const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_SPD=6;
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
-const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
-const VERSION='1.9';                            // 改版時要和 version.txt 一起改
+const WAVE_INTERVAL=1500, WAVE_BASE=4, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
+const VERSION='2.0';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
@@ -402,7 +402,7 @@ function newGame(mode){
     walls:[],parts:[],floats:[],lures:[],lasers:[],bombs:[],pus:[],files:[],enemies:[],bosses:[],bb:[],portals:[],target:null,lock:null,lockT:99,lockOut:0,lockDir:0,lockSeen:[],burst:null,tap:false,
     p:{x:WW/2,y:WH/2,size:PLAYER_SIZE,hp:PLAYER_HP,inv:0,trail:[],dashTrail:[],dashCd:0,dashF:0,stamina:STAMINA_MAX,sprint:false,
        empCd:0,empR:-1,empA:0,lureCd:0,ammo:AMMO_MAX,laserCd:0,ammoT:0,bombs:BOMB_MAX,bombT:0,speedT:0,shield:false,magT:0,dx:1,dy:0}};
-  G.walls=genWalls();moveCam(true);for(let i=0;i<FILE_COUNT;i++)G.files.push(newFile());for(let i=0;i<4;i++)spawnEnemy();
+  G.walls=genWalls();moveCam(true);for(let i=0;i<FILE_COUNT;i++)G.files.push(newFile());for(let i=0;i<5;i++)spawnEnemy();
   scene='play';SFX.music('normal');}
 
 // ───────────── 技能 ─────────────
@@ -466,7 +466,7 @@ function nextWave(){
     G.bossOn=true;const n=G.mode==='challenge'?1:G.wave/BOSS_WAVE;
     for(let i=0;i<n;i++)G.bosses.push(new Boss(...bossPos()));
     banner(-70,'!! KERNEL PRIME !!',WHITE,26);SFX.play('boss_appear');SFX.music('boss');
-  }else{const n=WAVE_BASE+(G.wave>>1);for(let i=0;i<n;i++)spawnEnemy();
+  }else{const n=WAVE_BASE+Math.floor(G.wave*.6);for(let i=0;i<n;i++)spawnEnemy();
     banner(-60,`WAVE ${G.wave}  +${n} UNITS`,RED);SFX.play('new_wave');}}
 
 // ───────────── 每幀更新 ─────────────
