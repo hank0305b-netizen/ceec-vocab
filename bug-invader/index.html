@@ -43,7 +43,7 @@ const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOM
 const WAVE_INTERVAL=1500, WAVE_BASE=6, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
 const BOSS_MUL=[1.6,2,2.56];                  // Boss 三個階段的速度倍率：一段比一段快
 const SUM_CD=240, SUM_CD3=150, RUSH_CD3=240;   // 召喚間隔（幀）：第一二階段、第三階段小怪、第三階段六邊形
-const VERSION='2.6';                            // 改版時要和 version.txt 一起改
+const VERSION='2.7';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
@@ -61,6 +61,8 @@ const dim=(c,k)=>[c[0]*k,c[1]*k,c[2]*k];
 const drop=(list,keep)=>{let j=0;for(const e of list)if(keep(e))list[j++]=e;list.length=j;};
 const store={get(k){try{return localStorage.getItem('buginvader.'+k);}catch{return null;}},
              set(k,v){try{localStorage.setItem('buginvader.'+k,v);}catch{}}};
+// 公開版開始前，把裝置上的舊紀錄清掉一次（音量、武器模式等設定保留）。要再清一次就把數字加一
+if(store.get('era')!=='1'){try{for(const k of['best.challenge','best.endless','best.endless_pure','time.touch','time.mouse','lb.s1_touch','lb.s1_mouse','lb.queue'])localStorage.removeItem('buginvader.'+k);}catch{}store.set('era','1');}
 
 // ───────────── 繪圖（對應 pygame.draw）─────────────
 const cv=document.getElementById('c'), g=cv.getContext('2d',{alpha:false});
@@ -473,7 +475,7 @@ function nextWave(){
 
 // ───────────── 每幀更新 ─────────────
 function step(){
-  const p=G.p,I=readInput();
+  const p=G.p,I=readInput();if(mouse.on||keys.size)G.pc=true;                // 用過滑鼠或鍵盤的一局算電腦組
   // 移動
   if(I.dx||I.dy){p.dx=I.dx;p.dy=I.dy;}
   p.sprint=I.sprint&&(p.sprint?p.stamina>0:p.stamina>=STAMINA_MIN);
@@ -788,13 +790,72 @@ function drawOver(){drawWorld();hud();rect(BLACK,0,0,W,H,0,0,185/255);const c=W/
 function drawClear(){drawWorld();hud();rect(BLACK,0,0,W,H,0,0,210/255);const c=W/2,y=H/2,sec=Math.floor(G.tick/60);
   text('MISSION COMPLETE',26,GREEN,c,y-165,.5);text('[ GAME  IN  DEVELOPMENT ]',18,CYAN,c,y-118,.5);text('Thank you for playing!',18,CYAN,c,y-90,.5);
   result(c,y-42,sec);
-  button(c-220,y+82,210,58,'[ PLAY AGAIN ]',GREEN,()=>newGame(G.mode));button(c+10,y+82,210,58,'[ TITLE ]',[150,150,150],toTitle);}
-function result(c,y,sec){text(`DAMAGE DEALT: ${String(G.score).padStart(5,'0')} pts`,18,GREEN,c,y,.5);text(`SURVIVAL TIME: ${mmss(sec)}`,18,CYAN,c,y+32,.5);
-  text(G.record?'** NEW RECORD **':`BEST: ${String(G.best).padStart(5,'0')} pts`,18,YELLOW,c,y+64,.5);}
+  const up=LB.online&&G.ms<(+store.get('lb.'+board(G.dev))||1e9);
+  button(c-325,y+82,210,58,up?'[ UPLOAD TIME ]':'[ RANKING ]',YELLOW,up?()=>{scene='name';sceneT=0;}:()=>openRank(G.dev,'clear'));
+  button(c-105,y+82,210,58,'[ PLAY AGAIN ]',GREEN,()=>newGame(G.mode));button(c+115,y+82,210,58,'[ TITLE ]',[150,150,150],toTitle);}
+function result(c,y,sec){text(`DAMAGE DEALT: ${String(G.score).padStart(5,'0')} pts`,18,GREEN,c,y,.5);text(G.cleared?`CLEAR TIME: ${clock(G.ms)}`:`SURVIVAL TIME: ${mmss(sec)}`,18,CYAN,c,y+32,.5);
+  text(G.cleared?(G.fast?'** NEW BEST TIME **':`BEST TIME: ${clock(G.bestMs)}`):G.record?'** NEW RECORD **':`BEST: ${String(G.best).padStart(5,'0')} pts`,18,YELLOW,c,y+64,.5);}
 function finish(){const k='best.'+G.mode,b=+store.get(k)||0;G.record=G.score>b;G.best=Math.max(b,G.score);if(G.record)store.set(k,G.score);
+  if(G.cleared){G.dev=G.pc?'mouse':'touch';G.ms=Math.round(G.tick*1000/60);const q='time.'+G.dev,o=+store.get(q)||0;G.fast=!o||G.ms<o;G.bestMs=G.fast?G.ms:o;if(G.fast)store.set(q,G.ms);}
   scene=G.cleared?'clear':'over';sceneT=0;}
 function pause(){if(scene==='play'&&!G.end&&!G.paused){G.paused=true;G.resume=-1;releaseAll();}}
 function toTitle(){scene='title';sceneT=0;typed=0;SFX.music('title');}
+
+// ───────────── 線上排行榜（Firestore，規則在 firestore.rules）─────────────
+// 難度大改時把 season 加一，新舊成績就會分開排
+const LB={base:'https://firestore.googleapis.com/v1/projects/scoreboard-17389/databases/(default)/documents',key:'AIzaSyApHOr5BnNDuEsYFvwdrjakGqNXwaNOnBk',season:'s1',online:window.self===window.top};
+const lb={tab:'touch',state:'',rows:[],rank:0,back:'title',req:0,busy:false},board=d=>LB.season+'_'+d;
+const rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijklmnopqrstuvwxyz234567'[b&31]).join('');
+const clock=ms=>{const c=Math.floor(ms/10);return`${String(Math.floor(c/6000)).padStart(2,'0')}:${String(Math.floor(c/100)%60).padStart(2,'0')}.${String(c%100).padStart(2,'0')}`;};
+let pid=store.get('pid')||'';if(!/^[a-z0-9]{12}$/.test(pid)){pid=rid(12);store.set('pid',pid);}
+let myName=/^[A-Z0-9]{1,8}$/.test(store.get('name')||'')?store.get('name'):'';
+const queue=()=>{try{const q=JSON.parse(store.get('lb.queue')||'[]');return Array.isArray(q)?q:[];}catch{return[];}};
+async function lbPost(path,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);
+  try{const r=await fetch(`${LB.base}${path}?key=${LB.key}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:c.signal});return{code:r.status,data:await r.json().catch(()=>null)};}
+  finally{clearTimeout(t);}}
+// 把還沒送出的成績送上去；沒網路就留著，下次再送
+async function flush(){if(!LB.online||lb.busy)return;lb.busy=true;
+  try{for(const e of queue()){let code;
+      try{code=(await lbPost(':commit',{writes:[{update:{name:`${LB.base.slice(LB.base.indexOf('projects/'))}/boards/${e.board}/runs/${e.id}`,
+          fields:{name:{stringValue:e.name},ms:{integerValue:String(e.ms)},score:{integerValue:String(e.score)},pid:{stringValue:pid},ver:{stringValue:e.ver}}},
+          updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:false}}]})).code;}catch{break;}
+      const done=code===200||code===409,q=queue(),i=q.findIndex(x=>x.id===e.id);if(i<0)continue;                 // 409＝上次其實已經送到
+      if(done)q.splice(i,1);else if(code===400||code===403){if((q[i].bad=(q[i].bad||0)+1)>=8)q.splice(i,1);}
+      store.set('lb.queue',JSON.stringify(q));}}
+  finally{lb.busy=false;}}
+function submit(){if(!myName)return;store.set('name',myName);const b=board(G.dev);store.set('lb.'+b,G.ms);
+  store.set('lb.queue',JSON.stringify([...queue().filter(e=>e.board!==b),{id:rid(20),board:b,name:myName,ms:G.ms,score:G.score,ver:VERSION}]));SFX.play('powerup');openRank(G.dev,'clear');}
+async function loadRank(){const me=++lb.req,b=board(lb.tab),mine=+store.get('lb.'+b)||0;lb.state='LOADING...';lb.rows=[];lb.rank=0;
+  if(!LB.online){lb.state='RANKING WORKS ON THE WEB VERSION ONLY';return;}
+  try{await flush();
+    const r=await lbPost(`/boards/${b}:runQuery`,{structuredQuery:{from:[{collectionId:'runs'}],orderBy:[{field:{fieldPath:'ms'},direction:'ASCENDING'}],limit:100}});
+    if(me!==lb.req)return;if(r.code!==200)throw 0;
+    const seen=new Set(),rows=[];for(const{document:d}of r.data){if(!d)continue;const f=d.fields,id=f.pid.stringValue;if(seen.has(id))continue;seen.add(id);rows.push({name:f.name.stringValue,ms:+f.ms.integerValue,me:id===pid});}      // 每人只留最快的一筆
+    lb.rows=rows.slice(0,20);lb.rank=rows.findIndex(x=>x.me)+1;lb.state=rows.length?'':'NO RECORDS YET - BE THE FIRST';
+    if(mine&&!lb.rank&&!queue().some(e=>e.board===b)){const c=await lbPost(`/boards/${b}:runAggregationQuery`,{structuredAggregationQuery:{structuredQuery:{from:[{collectionId:'runs'}],where:{fieldFilter:{field:{fieldPath:'ms'},op:'LESS_THAN',value:{integerValue:String(mine)}}}},aggregations:[{alias:'n',count:{}}]}});
+      if(me===lb.req&&c.code===200)lb.rank=+c.data[0].result.aggregateFields.n.integerValue+1;}
+  }catch{if(me===lb.req)lb.state='CANNOT CONNECT - TRY AGAIN LATER';}}
+function openRank(tab,back){lb.tab=tab;lb.back=back;scene='rank';sceneT=0;loadRank();}
+function closeRank(){if(lb.back==='clear'&&G&&G.cleared){scene='clear';sceneT=30;}else{const t=sceneT;scene='title';sceneT=Math.max(t,60);typed=11;}}
+function setTab(t){if(t!==lb.tab){lb.tab=t;loadRank();}}
+function drawRank(){const c=W/2,t=sceneT,b=board(lb.tab),mine=+store.get('lb.'+b)||0,wait=queue().some(e=>e.board===b);
+  rect(DARK_BG,0,0,W,H);grid(t,0);text('FASTEST CLEAR',30,GREEN,c,14,.5);text('CHALLENGE MODE  |  SEASON '+LB.season.slice(1),13,GREEN_DIM,c,50,.5);
+  for(const[k,l,x]of[['touch','[ MOBILE ]',c-200],['mouse','[ PC ]',c+10]])button(x,72,190,42,l,lb.tab===k?CYAN:[120,120,120],()=>setTab(k),15);
+  corner(c-420,124,840,318,GREEN_DIM,16);
+  if(lb.state)text(lb.state,17,lb.state[0]==='C'?ORANGE:CYAN,c,270,.5);
+  lb.rows.forEach((r,i)=>{const x=c-400+Math.floor(i/10)*410,y=134+i%10*30,k=r.me?GREEN:i===0?YELLOW:i===1?[215,225,235]:i===2?ORANGE:[150,170,150];
+    if(r.me)rect(GREEN_DARK,x-6,y-3,392,27,0,3,.9);text(String(i+1).padStart(2,' '),16,k,x,y+2);text(r.name,16,k,x+48,y+2);text(clock(r.ms),16,k,x+378,y+2,1);});
+  text(!mine?'CLEAR CHALLENGE MODE TO ENTER':`YOUR BEST  ${clock(mine)}`+(wait?'   WAITING TO UPLOAD':lb.rank?`   RANK #${lb.rank}`:''),15,mine?GREEN:[130,130,130],c,450,.5);
+  button(c-200,476,190,50,'[ BACK ]',[150,150,150],closeRank,15);button(c+10,476,190,50,'[ REFRESH ]',CYAN,loadRank,15);}
+const KEYS=['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];
+function typeKey(k){if(k==='DEL')myName=myName.slice(0,-1);else if(myName.length<8)myName+=k;else return;SFX.play('lock');}
+function drawName(){const c=W/2,t=sceneT;rect(DARK_BG,0,0,W,H);grid(t,0);text('ENTER YOUR NAME',24,GREEN,c,12,.5);text(`CLEAR TIME  ${clock(G.ms)}`,15,CYAN,c,44,.5);
+  for(let i=0;i<8;i++){const x=c-196+i*49;rect(GREEN_DARK,x,70,44,50,0,4,.6);rect(i===myName.length?GREEN:GREEN_DIM,x,70,44,50,i===myName.length&&t%40<24?2:1,4);if(myName[i])text(myName[i],30,WHITE,x+22,77,.5);}
+  const key=(x,y,w,k)=>{const on=uiPress&&uiPress.x===x&&uiPress.y===y;ui.push({x,y,w,h:58,now:true,fn:()=>typeKey(k)});rect(GREEN_DARK,x,y,w,58,0,5,on?1:.55);rect(on?CYAN:GREEN_DIM,x,y,w,58,1,5);text(k,20,on?WHITE:CYAN,x+w/2,y+18,.5);};
+  KEYS.forEach((r,j)=>{const n=r.length,x0=c-(n*80-8)/2-(j===3?56:0);[...r].forEach((k,i)=>key(x0+i*80,136+j*66,72,k));if(j===3)key(x0+n*80,136+j*66,112,'DEL');});
+  button(c-200,410,190,56,'[ BACK ]',[150,150,150],()=>{scene='clear';sceneT=30;});button(c+10,410,190,56,'[ UPLOAD ]',myName?YELLOW:[90,90,90],()=>submit());
+  text('YOUR NAME IS PUBLIC - PLEASE DO NOT USE YOUR REAL NAME',14,ORANGE,c,486,.5);}
+if(LB.online){flush();addEventListener('online',flush);}
 
 // ───────────── 標題畫面 ─────────────
 const MODES=[['challenge','[ CHALLENGE MODE ]','Survive 10 Waves  |  Defeat the Boss'],
@@ -827,6 +888,7 @@ function drawTitle(){const t=sceneT,cx=W/2,cy=143,pulse=.65+.35*Math.sin(t*.045)
   // 左：操作
   const L=clamp(cx-540,22,80);text('─── CONTROLS ───',13,GREEN_DIM,L,sy+18);
   (touchUI?HELP_T:HELP_K).forEach(([k,d],i)=>{const y=sy+44+i*(touchUI?21:23);text(k,13,CYAN,L,y);text(d,13,[125,125,125],L+82,y);});
+  button(L,sy+262,190,44,'[ RANKING ]',YELLOW,()=>{if(!starting)openRank(touchUI?'touch':'mouse','title');},15);
   // 右：敵人與音量
   const R=Math.min(W-228,cx+330);text('─── THREATS ───',13,GREEN_DIM,R,sy+18);
   THREATS.forEach(([n,s,o,d],i)=>{const y=sy+44+i*38,a=t*(1+i),q=ngon(R+14,y+13,14,s,a+o);poly([80,10,10],q);poly(E_RED,q,2);
@@ -878,7 +940,7 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();SFX.unlock();
   const q=pos(e);if(isMouse){mouse.on=true;mouse.x=q.x;mouse.y=q.y;}
   if(scene==='over'||scene==='clear'){if(sceneT<30)return;}
   const u=ui.find(u=>inside(q,u));
-  if(u&&uiId===null){uiId=e.pointerId;if(u.slider){slider=u.slider;sliderU=u;slide(q,u);}else uiPress=u;return;}
+  if(u&&uiId===null){uiId=e.pointerId;if(u.slider){slider=u.slider;sliderU=u;slide(q,u);}else{uiPress=u;if(u.now)u.fn();}return;}
   if(scene!=='play'||G.paused||G.end)return;
   if(isMouse){if(G.resume>=0)return;if(e.button===0){mouse.down=true;}else if(e.button===2){const a=aimPoint();throwBomb(a.x,a.y);}return;}
   // 右側按鈕：取最近的一顆，判定範圍略大於圖案
@@ -901,7 +963,7 @@ cv.addEventListener('pointermove',e=>{const q=pos(e);
     if(!lockMode){if(drag(laser)>=26)laser.far=true;}else if(live)swipeLock(laser,laser.on||laser.t<LASER_HOLD?26:44);}
   if(e.pointerId===swipe.id){swipe.x=q.x;swipe.y=q.y;if(live)swipeLock(swipe);}});
 function up(e,cancel){SFX.unlock();
-  if(e.pointerId===uiId){const u=uiPress;uiId=uiPress=sliderU=slider=null;if(u&&!cancel)u.fn();}
+  if(e.pointerId===uiId){const u=uiPress;uiId=uiPress=sliderU=slider=null;if(u&&!cancel&&!u.now)u.fn();}
   if(e.pointerId===stick.id){stick.id=null;stick.dx=stick.dy=stick.hold=0;stick.run=false;}
   if(e.pointerId===swipe.id)swipe.id=null;
   if(e.pointerId===laser.id){if(!cancel&&scene==='play'&&!G.paused&&!G.end&&G.resume<0)releaseLaser();else{laser.id=null;laser.far=false;}}
@@ -912,7 +974,9 @@ cv.addEventListener('click',()=>{const w=wantFull;wantFull='';if(w)goFull(w==='b
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 addEventListener('keydown',e=>{if(e.metaKey||e.altKey)return;const c=e.code;
-  if(/^(Arrow|Space|Tab|Key[WASDQE]|Enter)/.test(c))e.preventDefault();if(e.repeat)return;SFX.unlock();
+  if(/^(Arrow|Space|Tab|Key[WASDQE]|Enter)/.test(c)||(scene==='name'&&!e.ctrlKey))e.preventDefault();if(e.repeat)return;SFX.unlock();
+  if(scene==='name'){const m=/^(?:Key|Digit|Numpad)([A-Z0-9])$/.exec(c);if(m&&!e.ctrlKey)typeKey(m[1]);else if(c==='Backspace')typeKey('DEL');else if(c==='Enter'||c==='NumpadEnter')submit();else if(c==='Escape'){scene='clear';sceneT=30;}return;}
+  if(scene==='rank'){if(c==='Escape'||c==='Enter')closeRank();if(c==='ArrowLeft')setTab('touch');if(c==='ArrowRight')setTab('mouse');return;}
   if(scene==='title'){if(c==='ArrowUp'||c==='KeyW')sel=(sel+2)%3;if(c==='ArrowDown'||c==='KeyS')sel=(sel+1)%3;if((c==='Enter'||c==='Space')&&typed===11)choose(sel);return;}
   if(scene!=='play'){if(sceneT<30)return;if(c==='KeyR'||c==='Enter')newGame(G.mode);if(c==='KeyH'||c==='KeyT')toTitle();return;}
   if(c==='Tab'||c==='Escape'){if(G.paused){G.paused=false;G.resume=180;}else pause();return;}
@@ -934,7 +998,7 @@ function tick(){
   if(G.resume>=0){G.resume--;return;}
   if(G.end){fx();if(++G.end>(G.cleared?50:30))finish();return;}
   step();}
-function draw(){ui=[];({title:drawTitle,play:drawPlay,over:drawOver,clear:drawClear})[scene]();}
+function draw(){ui=[];({title:drawTitle,play:drawPlay,over:drawOver,clear:drawClear,rank:drawRank,name:drawName})[scene]();}
 let last=0,acc=0;
 function frame(now){requestAnimationFrame(frame);acc+=Math.min(100,now-last);last=now;let n=0;
   while(acc>=1000/FPS-.5&&n<6){tick();acc-=1000/FPS;n++;}
