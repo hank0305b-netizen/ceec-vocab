@@ -41,12 +41,12 @@ const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
 const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
-const VERSION='1.7';                            // 改版時要和 version.txt 一起改
+const VERSION='1.8';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
 const LOCK_CONE = 45*Math.PI/180;    // 滑動鎖定：滑動方向左右各 45° 內的敵人
-const LASER_HOLD=10, BURST=2, BURST_GAP=5;   // 按住幾幀後開始連射；滑動攻擊一次幾發、間隔幾幀
+const LASER_HOLD=10, BURST=2, BURST_GAP=5, KILL_AMMO=1;   // 按住幾幀後開始連射；滑動攻擊一次幾發、間隔幾幀
 const FIRE_CD  = 10;                 // 按住雷射鍵的連射間隔（幀）
 
 // ───────────── 小工具 ─────────────
@@ -413,12 +413,13 @@ function emp(){const p=G.p;if(p.empCd)return;p.empCd=CD_EMP;p.empR=0;p.empA=220;
   for(const e of G.enemies)if(dist(p.x,p.y,e.x,e.y)<=EMP_RADIUS)e.stun=EMP_STUN;}
 function lure(){const p=G.p;if(p.lureCd)return;p.lureCd=CD_LURE;G.lures.push({x:p.x,y:p.y,pull:LURE_PULL,rep:0,t:0});SFX.play('lure');
   for(let i=0;i<12;i++)burst(p.x,p.y,PURPLE,1,2,6,15,35,3,rad(i*30));}
-function shoot(ux,uy){const p=G.p;G.lasers.push({x:p.x,y:p.y,vx:ux*LASER_SPEED,vy:uy*LASER_SPEED,l:LASER_LIFE});p.ammo--;SFX.play('laser');}
+function shoot(ux,uy){const p=G.p;G.lasers.push({x:p.x,y:p.y,vx:ux*LASER_SPEED,vy:uy*LASER_SPEED,l:LASER_LIFE});SFX.play('laser');}
+function killAmmo(e){const p=G.p,n=Math.min(KILL_AMMO,AMMO_MAX-p.ammo);if(n<=0)return;p.ammo+=n;floatText(e.x,e.y-2,`+${n} AMMO`,CYAN);}   // 擊殺回彈
 function fire(){const p=G.p;if(p.laserCd||!p.ammo)return;const a=aimPoint(),d=dist(a.x,a.y,p.x,p.y)||1;
-  shoot((a.x-p.x)/d,(a.y-p.y)/d);p.laserCd=mouse.on?LASER_CD:FIRE_CD;}
+  shoot((a.x-p.x)/d,(a.y-p.y)/d);p.ammo--;p.laserCd=mouse.on?LASER_CD:FIRE_CD;}
 // 每幀處理雷射鍵：LOCK 模式點＝一發、按住＝連射；AIM 模式放開＝射 BURST 發
 function stepLaser(held){const p=G.p,b=G.burst;
-  if(b){if(!p.ammo)G.burst=null;else if(--b.t<=0){shoot(b.ux,b.uy);b.t=BURST_GAP;p.laserCd=FIRE_CD;if(!--b.n)G.burst=null;}return;}
+  if(b){if(--b.t<=0){shoot(b.ux,b.uy);b.t=BURST_GAP;p.laserCd=FIRE_CD;if(!--b.n)G.burst=null;}return;}
   if(laser.id!==null)laser.t++;
   if(held||(lockMode&&laser.id!==null&&laser.t>=LASER_HOLD))fire();
   else if(G.tap&&!p.laserCd){G.tap=false;fire();}}
@@ -544,7 +545,7 @@ function step(){
       if(dist(b.x,b.y,b.tx,b.ty)<BOMB_SPD*1.5){b.x=b.tx;b.y=b.ty;b.fuse=BOMB_FUSE;}return true;}
     SFX.play('bomb_explode');burst(b.x,b.y,CYAN,35,3,12,15,40,4);burst(b.x,b.y,CYAN_DIM,20,1,6,10,25);
     drop(G.enemies,e=>{if(dist(b.x,b.y,e.x,e.y)>BOMB_RADIUS)return true;e.hp-=BOMB_DMG;burst(e.x,e.y,RED,6,2,5,8,18,2);
-      if(e.hp>0)return true;burst(e.x,e.y,RED,20,3,8,15,30);floatText(e.x,e.y-20,`+${BOMB_SCORE}`,CYAN);G.score+=BOMB_SCORE;return false;});
+      if(e.hp>0)return true;burst(e.x,e.y,RED,20,3,8,15,30);floatText(e.x,e.y-20,`+${BOMB_SCORE}`,CYAN);G.score+=BOMB_SCORE;killAmmo(e);return false;});
     for(const w of G.walls)if(dist(b.x,b.y,w.x+w.w/2,w.y+w.h/2)<=BOMB_RADIUS+30)w.hit();
     drop(G.walls,w=>w.hp>0);
     for(const o of G.bosses)if(hit(box(b.x,b.y,BOMB_RADIUS),o.rect)){o.hurt(BOMB_DMG,BOMB_DMG*2);burst(o.x,o.y,CYAN,10,3,8,10,22);}
@@ -556,7 +557,7 @@ function step(){
     if(l.l<=0||l.x<0||l.x>WW||l.y<0||l.y>WH)return false;
     if(Math.random()<.4)burst(l.x+rnd(-3,3),l.y+rnd(-3,3),CYAN,1,.2,1,4,10,2);
     drop(G.enemies,e=>{if(!hit(r,e.rect))return true;e.hp-=LASER_DMG;burst(l.x,l.y,CYAN,8,2,6,8,18,2);
-      if(e.hp>0)return true;SFX.play('enemy_die');burst(e.x,e.y,RED,25,2,8,15,30);floatText(e.x,e.y-20,`+${LASER_SCORE}`,YELLOW);G.score+=LASER_SCORE;return false;});
+      if(e.hp>0)return true;SFX.play('enemy_die');burst(e.x,e.y,RED,25,2,8,15,30);floatText(e.x,e.y-20,`+${LASER_SCORE}`,YELLOW);G.score+=LASER_SCORE;killAmmo(e);return false;});
     for(const b of G.bosses)if(hit(r,b.rect)){burst(l.x,l.y,b.shield?CYAN:WHITE,b.shield?3:5,1,5,5,14,2);b.hurt(.1,LASER_DMG);}
     return true;});
 
@@ -686,7 +687,8 @@ const ready=k=>k==='bomb'?G.p.bombs>0:!G.p[SKILLS.find(s=>s.id===k).cd];
 function laserDir(){const p=G.p,d=drag(laser);return laser.far&&d>=18?[(laser.x-laser.sx)/d,(laser.y-laser.sy)/d]:[p.dx,p.dy];}
 function releaseLaser(){const no=cancelled(laser),[ux,uy]=laserDir();laser.id=null;
   if(lockMode){if(laser.t<LASER_HOLD&&!laser.on)G.tap=G.p.ammo>0;}
-  else if(!no)G.burst={n:BURST,t:0,ux,uy};laser.far=false;}
+  else if(!no){const p=G.p;if(G.burst)p.ammo+=G.burst.n;                 // 上一組還沒射完的退回
+    const n=Math.min(BURST,p.ammo);p.ammo-=n;G.burst=n?{n,t:0,ux,uy}:null;}laser.far=false;}      // 放開時一次扣掉整組彈藥
 function release(){const k=held.k,no=cancelled();held.id=null;if(no||!ready(k))return;
   if(k==='bomb'){const a=bombAim();throwBomb(a.x,a.y);}else if(k==='dash')dash(...dashDir());else if(k==='emp')emp();else lure();}
 // 衝刺外圈半徑：平常 134；拇指離螢幕邊緣太近時縮小到搆得著，但不小於 104
