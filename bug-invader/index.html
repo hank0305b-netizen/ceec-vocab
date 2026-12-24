@@ -41,7 +41,7 @@ const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
 const WAVE_INTERVAL=1500, WAVE_BASE=3, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
-const VERSION='1.5';                            // 改版時要和 version.txt 一起改
+const VERSION='1.6';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
@@ -416,11 +416,11 @@ function lure(){const p=G.p;if(p.lureCd)return;p.lureCd=CD_LURE;G.lures.push({x:
 function shoot(ux,uy){const p=G.p;G.lasers.push({x:p.x,y:p.y,vx:ux*LASER_SPEED,vy:uy*LASER_SPEED,l:LASER_LIFE});p.ammo--;SFX.play('laser');}
 function fire(){const p=G.p;if(p.laserCd||!p.ammo)return;const a=aimPoint(),d=dist(a.x,a.y,p.x,p.y)||1;
   shoot((a.x-p.x)/d,(a.y-p.y)/d);p.laserCd=mouse.on?LASER_CD:FIRE_CD;}
-// 每幀處理雷射鍵：點＝一發、按住＝連射、拖曳放開＝朝該方向射 BURST 發
+// 每幀處理雷射鍵：LOCK 模式點＝一發、按住＝連射；AIM 模式放開＝射 BURST 發
 function stepLaser(held){const p=G.p,b=G.burst;
   if(b){if(!p.ammo)G.burst=null;else if(--b.t<=0){shoot(b.ux,b.uy);b.t=BURST_GAP;p.laserCd=FIRE_CD;if(!--b.n)G.burst=null;}return;}
-  if(laser.id!==null&&!laser.far)laser.t++;
-  if(held||(laser.id!==null&&!laser.far&&laser.t>=LASER_HOLD))fire();
+  if(laser.id!==null)laser.t++;
+  if(held||(lockMode&&laser.id!==null&&laser.t>=LASER_HOLD))fire();
   else if(G.tap&&!p.laserCd){G.tap=false;fire();}}
 function throwBomb(tx,ty){const p=G.p;if(!p.bombs)return;p.bombs--;
   tx=clamp(tx,0,WW);ty=clamp(ty,0,WH);const d=dist(tx,ty,p.x,p.y)||1;
@@ -430,8 +430,9 @@ function throwBomb(tx,ty){const p=G.p;if(!p.bombs)return;p.bombs--;
 function blocked(ax,ay,bx,by){const n=Math.ceil(dist(ax,ay,bx,by)/12);
   for(let i=1;i<n;i++)if(inWall(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,6,G.walls))return true;return false;}
 function findTarget(){const p=G.p,all=[...G.enemies,...G.bosses];
+  if(!lockMode)return null;
   if(G.lock){                                    // 跑出畫面 1.5 秒內回來，鎖定會接回去
-    if(!lockOn||!all.includes(G.lock)||G.lockOut>90)G.lock=null;
+    if(!all.includes(G.lock)||G.lockOut>90)G.lock=null;
     else if(onScreen(G.lock.x,G.lock.y,G.lock.size)){G.lockOut=0;return G.lock;}else G.lockOut++;}
   let best=null,bs=1e9;
   for(const e of all){if(!onScreen(e.x,e.y,e.size/2))continue;
@@ -439,14 +440,14 @@ function findTarget(){const p=G.p,all=[...G.enemies,...G.bosses];
     if(s<bs){bs=s;best=e;}}
   return best;}
 // 滑動鎖定：從主角往滑動方向找敵人。再往同一個方向滑一次，就換成那個方向的另一隻
-function swipeLock(){const p=G.p,dx=swipe.x-swipe.sx,dy=swipe.y-swipe.sy;if(Math.hypot(dx,dy)<24)return;
+function swipeLock(o,min=24){const p=G.p,dx=o.x-o.sx,dy=o.y-o.sy;if(Math.hypot(dx,dy)<min)return;
   const a=Math.atan2(dy,dx),find=skip=>{let best=null,bs=1e9;
     for(const e of[...G.enemies,...G.bosses]){if(e===skip||!onScreen(e.x,e.y,e.size/2))continue;
       let k=Math.abs(Math.atan2(e.y-p.y,e.x-p.x)-a);if(k>Math.PI)k=TAU-k;if(k>LOCK_CONE)continue;
-      let s=dist(p.x,p.y,e.x,e.y)*(1+k*3);if(swipe.on&&e===G.lock)s*=.8;if(s<bs){bs=s;best=e;}}
+      let s=dist(p.x,p.y,e.x,e.y)*(1+k*3);if(o.on&&e===G.lock)s*=.8;if(s<bs){bs=s;best=e;}}
     return best;};
-  if(!swipe.on){swipe.on=true;const was=G.lock;swipe.skip=was&&find()===was?was:null;}
-  const e=find(swipe.skip)||find();if(!e||e===G.lock)return;
+  if(!o.on){o.on=true;const was=G.lock;o.skip=was&&find()===was?was:null;}
+  const e=find(o.skip)||find();if(!e||e===G.lock)return;
   G.lock=G.target=e;G.lockT=G.lockOut=0;SFX.play('lock');}
 function aimPoint(){const p=G.p;if(mouse.on)return{x:mouse.x+cam.x,y:mouse.y-HUD_H+cam.y};if(G.target)return G.target;return{x:p.x+p.dx*170,y:p.y+p.dy*170};}
 
@@ -663,15 +664,17 @@ const SKILLS=[{id:'dash',name:'DASH',c:CYAN,cd:'dashCd',max:CD_DASH},
 const STICK_R=84, SPRINT_R=134, SPRINT_HOLD=8, stick={id:null,x:0,y:0,dx:0,dy:0,hold:0,run:false};
 // 按住技能鍵＝預覽，放開＝施放，拖到 CANCEL（或拖出去再拖回按鈕）＝取消
 const held={id:null,k:null,x:0,y:0,sx:0,sy:0,far:false};
-// 雷射鍵：點／按住打目標，拖出去瞄準、放開射擊；swipe：在右半邊空白處滑動換鎖定
-const laser={id:null,x:0,y:0,sx:0,sy:0,far:false,t:0}, swipe={id:null,x:0,y:0,sx:0,sy:0,on:false,skip:null};
-let lockOn=store.get('slidelock')!=='0';
-function setLock(v){lockOn=v;store.set('slidelock',v?'1':'0');if(G)G.lock=null;}
+// laser：雷射鍵上的手指；swipe：LOCK 模式下在右半邊空白處滑動，也能換鎖定
+const laser={id:null,x:0,y:0,sx:0,sy:0,far:false,t:0,on:false,skip:null}, swipe={id:null,x:0,y:0,sx:0,sy:0,on:false,skip:null};
+// 武器模式：LOCK＝準心咬住敵人，在雷射鍵上滑動換目標；AIM＝拖曳瞄準、放開射擊
+let lockMode=store.get('weapon')!=='aim';
+function setMode(lock){lockMode=lock;store.set('weapon',lock?'lock':'aim');laser.id=swipe.id=null;laser.far=false;
+  if(G){G.lock=G.target=null;G.tap=false;floatText(G.p.x,G.p.y-24,lock?'LOCK MODE':'AIM MODE',lock?RED:YELLOW);}SFX.play('lock');}
 let uiPress=null,slider=null,ui=[];
 const mouse={on:false,x:0,y:0,down:false},keys=new Set();
 let touchUI=matchMedia('(pointer:coarse)').matches;
-function pads(){const x=W-122,y=H-104,at=(d,r=130)=>[x+Math.cos(rad(d))*r,y+Math.sin(rad(d))*r];
-  return{fire:[x,y,60],dash:[...at(172),41],bomb:[...at(217),41],emp:[...at(262),41],lure:[...at(307),41]};}
+function pads(){const x=W-126,y=H-104,at=(d,r=122)=>[x+Math.cos(rad(d))*r,y+Math.sin(rad(d))*r];
+  return{fire:[x,y,60],dash:[...at(155),34],bomb:[...at(194),34],emp:[...at(233),34],lure:[...at(272),34],mode:[...at(311),32]};}
 const cancelPos=()=>[W-66,HUD_H+122,36];
 const drag=(o=held)=>Math.hypot(o.x-o.sx,o.y-o.sy);
 const overCancel=(o=held)=>{const[x,y,r]=cancelPos();return dist(o.x,o.y,x,y)<r+16;};
@@ -680,8 +683,10 @@ function bombAim(){if(!held.far)return aimPoint();const p=G.p,d=drag()||1,l=Math
   return{x:clamp(p.x+(held.x-held.sx)/d*l,0,WW),y:clamp(p.y+(held.y-held.sy)/d*l,0,WH)};}
 function dashDir(){const p=G.p,d=drag();return held.far&&d>=18?[(held.x-held.sx)/d,(held.y-held.sy)/d]:[p.dx,p.dy];}
 const ready=k=>k==='bomb'?G.p.bombs>0:!G.p[SKILLS.find(s=>s.id===k).cd];
-function releaseLaser(){const far=laser.far,no=far&&cancelled(laser),t=laser.t,d=drag(laser)||1;laser.id=null;laser.far=false;if(no)return;
-  if(far)G.burst={n:BURST,t:0,ux:(laser.x-laser.sx)/d,uy:(laser.y-laser.sy)/d};else if(t<LASER_HOLD)G.tap=G.p.ammo>0;}
+function laserDir(){const p=G.p,d=drag(laser);return laser.far&&d>=18?[(laser.x-laser.sx)/d,(laser.y-laser.sy)/d]:[p.dx,p.dy];}
+function releaseLaser(){const no=cancelled(laser),[ux,uy]=laserDir();laser.id=null;
+  if(lockMode){if(laser.t<LASER_HOLD&&!laser.on)G.tap=G.p.ammo>0;}
+  else if(!no)G.burst={n:BURST,t:0,ux,uy};laser.far=false;}
 function release(){const k=held.k,no=cancelled();held.id=null;if(no||!ready(k))return;
   if(k==='bomb'){const a=bombAim();throwBomb(a.x,a.y);}else if(k==='dash')dash(...dashDir());else if(k==='emp')emp();else lure();}
 // 衝刺外圈半徑：平常 134；拇指離螢幕邊緣太近時縮小到搆得著，但不小於 104
@@ -703,18 +708,23 @@ function drawPads(){const p=G.p;
   if(near)text('SPRINT',13,p.sprint?ORANGE:YELLOW,sx,sy-R-18,.5,.9);
   const q=ngon(sx+stick.dx*k,sy+stick.dy*k,26,4,0);g.globalAlpha=on?.85:.4;poly(p.sprint?ORANGE:GREEN,q);poly(WHITE,q,1);g.globalAlpha=1;
   const P=pads(),btn=([x,y,r],c,rdy,name,cd,down)=>{circle(down?c:GREEN_DARK,x,y,r,0,down?.3:.45);circle(rdy?c:GRAY,x,y,r,2,rdy?.85:.7);
-    if(cd!==null&&cd<1)arc(c,x,y,r,cd,4);text(name,14,rdy?c:[130,130,130],x,y-8,.5);};
+    if(cd!==null&&cd<1)arc(c,x,y,r,cd,4);text(name,r<40?13:14,rdy?c:[130,130,130],x,y-8,.5);};
   for(const s of SKILLS){const cd=1-p[s.cd]/s.max;btn(P[s.id],s.c,!p[s.cd],p[s.cd]?String(Math.ceil(p[s.cd]/60)):s.name,cd,held.id!==null&&held.k===s.id);}
+  {const[x,y,r]=P.mode,c=lockMode?RED:YELLOW;circle([20,16,16],x,y,r,0,.6);circle(c,x,y,r,2,.9);       // 模式鍵：準心圖示＝LOCK，箭頭＝AIM
+   if(lockMode){circle(c,x,y-8,7,2);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])line(c,x+a*4,y-8+b*4,x+a*11,y-8+b*11,2);}
+   else{line(c,x-9,y+1,x+8,y-16,2);line(c,x+8,y-16,x-1,y-16,2);line(c,x+8,y-16,x+8,y-7,2);}
+   text(lockMode?'LOCK':'AIM',12,c,x,y+8,.5);}
   btn(P.bomb,CYAN,p.bombs>0,'BOMB',p.bombs?null:p.bombT/BOMB_REGEN,held.id!==null&&held.k==='bomb');
   {const[x,y,r]=P.fire,c=p.ammo?CYAN:RED;btn(P.fire,c,p.ammo>0,'LASER',null,laser.id!==null);
    arc(c,x,y,r-6,p.ammo/AMMO_MAX,3);line(c,x,y-34,x,y-18,1,.6);line(c,x,y+18,x,y+34,1,.6);}
-  if(swipe.id!==null){const d=drag(swipe),k=d>70?70/d:1,x=swipe.sx+(swipe.x-swipe.sx)*k,y=swipe.sy+(swipe.y-swipe.sy)*k;circle(RED,swipe.sx,swipe.sy,30,1,.35);line(RED,swipe.sx,swipe.sy,x,y,2,.4);circle(RED,x,y,7,0,.6);}
+  const sw=swipe.id!==null?swipe:laser.id!==null&&laser.on?laser:null;
+  if(sw){const d=drag(sw),k=d>70?70/d:1,x=sw.sx+(sw.x-sw.sx)*k,y=sw.sy+(sw.y-sw.sy)*k;circle(RED,sw.sx,sw.sy,30,1,.35);line(RED,sw.sx,sw.sy,x,y,2,.5);circle(RED,x,y,7,0,.7);}
   const o=held.id!==null?held:laser.id!==null&&laser.far?laser:null;
   if(o){const[x,y,r]=cancelPos(),c=cancelled(o);circle(c?RED:[60,10,10],x,y,r,0,c?.55:.7);circle(RED,x,y,r,c?3:2,.95);
     line(c?WHITE:RED,x-9,y-15,x+9,y+3,3);line(c?WHITE:RED,x+9,y-15,x-9,y+3,3);text('CANCEL',13,c?WHITE:RED,x,y+10,.5);
     line(RED,o.x,o.y,x,y,1,.25);}}
 // 技能預覽（畫在地圖座標）
-function laserPreview(){if(laser.id===null||!laser.far)return;const p=G.p,no=cancelled(laser),d=drag(laser)||1,ux=(laser.x-laser.sx)/d,uy=(laser.y-laser.sy)/d,c=no?RED:CYAN;
+function laserPreview(){if(laser.id===null||lockMode)return;const p=G.p,no=cancelled(laser),[ux,uy]=laserDir(),c=no?RED:CYAN;
   let l=20;while(l<LASER_SPEED*LASER_LIFE&&!inWall(p.x+ux*l,p.y+uy*l,2,G.walls))l+=6;const x=p.x+ux*l,y=p.y+uy*l;
   line(c,p.x,p.y,x,y,10,no?.06:.13);line(c,p.x,p.y,x,y,2,no?.3:.75);circle(c,x,y,6,2,no?.3:.8);}
 function preview(){laserPreview();if(held.id===null)return;const p=G.p,no=cancelled(),c=no?RED:held.k==='lure'?PURPLE:CYAN,a=no?.35:1;
@@ -724,14 +734,14 @@ function preview(){laserPreview();if(held.id===null)return;const p=G.p,no=cancel
   else{const[ux,uy]=dashDir(),q={x:p.x+ux*DASH_DIST,y:p.y+uy*DASH_DIST};keepIn(q,9);line(c,p.x,p.y,q.x,q.y,2,.5*a);
     g.globalAlpha=.7*a;poly(c,ngon(q.x,q.y,11,4,0));poly(WHITE,ngon(q.x,q.y,11,4,0),1);g.globalAlpha=1;}}
 function drawAim(){const p=G.p,a=aimPoint(),locked=G.lock&&G.lock===G.target&&!mouse.on;
-  if(!laser.far)line(locked?RED:CYAN,p.x,p.y,a.x,a.y,1,(locked?70:35)/255);const c=G.target&&!mouse.on?RED:CYAN,r=G.target&&!mouse.on?G.target.size/2+5:8;
+  if(!lockMode&&laser.id!==null&&!mouse.on)return;
+  line(locked?RED:CYAN,p.x,p.y,a.x,a.y,1,(locked?70:35)/255);const c=G.target&&!mouse.on?RED:CYAN,r=G.target&&!mouse.on?G.target.size/2+5:8;
   line(c,a.x-r,a.y,a.x+r,a.y,1,120/255);line(c,a.x,a.y-r,a.x,a.y+r,1,120/255);circle(c,a.x,a.y,r+3,1,(c===RED?170:80)/255);
   if(locked){const q=r+8+22*Math.exp(-G.lockT/4);corner(a.x-q,a.y-q,q*2,q*2,WHITE,9);}}            // 鎖定時白色角框收攏
 
 // ───────────── 介面元件 ─────────────
 function button(x,y,w,h,label,c,fn,size=17){ui.push({x,y,w,h,fn});const on=uiPress&&uiPress.x===x&&uiPress.y===y;
   rect(GREEN_DARK,x,y,w,h,0,4,on?.95:.5);corner(x,y,w,h,c,10);text(label,size,c,x+w/2,y+h/2-size*.53,.5);}
-function lockButton(x,y){button(x,y,190,44,`[ SLIDE LOCK: ${lockOn?'ON':'OFF'} ]`,lockOn?GREEN:[150,150,150],()=>setLock(!lockOn),14);}
 function volume(x,y,w,label,key,s=13){const v=SFX[key],c=slider===key?CYAN:[110,110,110],h=14;
   ui.push({x:x-14,y:y-12,w:w+28,h:h+24,slider:key,sx:x,sw:w});
   text(label,s,c,x-8,y,1);rect(GRAY_DARK,x,y,w,h,0,4);rect(c,x,y,w*v,h,0,4);rect(c,x,y,w,h,1,4);
@@ -761,7 +771,7 @@ function drawPlay(){
     text('PAUSED',26,WHITE,cx,cy-138,.5);text({challenge:'CHALLENGE',endless:'ENDLESS+'}[G.mode]||'ENDLESS',13,CYAN,cx,cy-106,.5);rect(BLACK,cx-200,cy-84,400,112,0,6,.55);rect(GRAY,cx-200,cy-84,400,112,1,6);
     volume(cx-95,cy-60,200,'BGM VOL','bgmVol');volume(cx-95,cy-14,200,'SFX VOL','sfxVol');
     button(cx-200,cy+52,190,54,'[ RESUME ]',GREEN,()=>{G.paused=false;G.resume=180;});
-    button(cx+10,cy+52,190,54,'[ TITLE ]',[150,150,150],toTitle);if(touchUI){lockButton(installed?cx-95:cx-200,cy+122);fullButton(cx+30,cy+122);}else fullButton(cx-75,cy+122);fullNote(cy+176);
+    button(cx+10,cy+52,190,54,'[ TITLE ]',[150,150,150],toTitle);fullButton(cx-75,cy+122);fullNote(cy+176);
   }else{
     if(touchUI)drawPads();
     if(G.resume>=0){rect(BLACK,0,0,W,H,0,0,160/255);text(String(Math.floor(G.resume/60)+1),40,GREEN,cx,cy-46,.5);text('Resuming...',13,GREEN_DIM,cx,cy+10,.5);}
@@ -786,7 +796,7 @@ function toTitle(){scene='title';sceneT=0;typed=0;SFX.music('title');}
 const MODES=[['challenge','[ CHALLENGE MODE ]','Survive 10 Waves  |  Defeat the Boss'],
              ['endless','[ ENDLESS  MODE ]','Infinite Waves  |  Boss every 10 Waves'],
              ['endless_pure','[ PURE  ENDLESS ]','Infinite Waves  |  No Boss']];
-const HELP_T=[['STICK','Move'],['FAR PUSH','Overclock Sprint'],['LASER','Tap / hold: hit target'],['  DRAG','Aim, release: 2 shots'],['SWIPE','Right side: lock on'],['BOMB','Drag to aim'],['DASH','Teleport'],['EMP','Stun'],['LURE','Distract'],['CANCEL','Hold skill, slide']];
+const HELP_T=[['STICK','Move'],['FAR PUSH','Overclock Sprint'],['LASER','Tap or hold: fire'],['  LOCK','Slide: change target'],['  AIM','Drag + release: x2'],['BOMB','Drag to aim'],['DASH','Teleport'],['EMP','Stun'],['LURE','Distract'],['CANCEL','Hold skill, slide']];
 const HELP_K=[['WASD','Move'],['SHIFT','Overclock Sprint'],['LMB','Laser'],['RMB','Bomb'],['SPACE','Teleport'],['Q','EMP (Stun)'],['E','Lure (Distract)'],['TAB','Pause']];
 const THREATS=[['CHASER',4,0,'HP 3  Gnaws Walls'],['FLANKER',3,-90,'HP 5  Goes Around'],['RUSHER',6,0,'HP 8  Breaks Walls']];
 let sel=0,typed=0,sceneT=0,scene='title',starting=0,noise=null;
@@ -813,7 +823,6 @@ function drawTitle(){const t=sceneT,cx=W/2,cy=143,pulse=.65+.35*Math.sin(t*.045)
   // 左：操作
   const L=clamp(cx-540,22,80);text('─── CONTROLS ───',13,GREEN_DIM,L,sy+18);
   (touchUI?HELP_T:HELP_K).forEach(([k,d],i)=>{const y=sy+44+i*(touchUI?21:23);text(k,13,CYAN,L,y);text(d,13,[125,125,125],L+82,y);});
-  if(touchUI)lockButton(L,sy+262);
   // 右：敵人與音量
   const R=Math.min(W-228,cx+330);text('─── THREATS ───',13,GREEN_DIM,R,sy+18);
   THREATS.forEach(([n,s,o,d],i)=>{const y=sy+44+i*38,a=t*(1+i),q=ngon(R+14,y+13,14,s,a+o);poly([80,10,10],q);poly(E_RED,q,2);
@@ -871,19 +880,22 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();SFX.unlock();
   // 右側按鈕：取最近的一顆，判定範圍略大於圖案
   let best=null,bd=1e9;for(const[k,[x,y,r]]of Object.entries(pads())){const d=dist(q.x,q.y,x,y)-r;if(d<bd){bd=d;best=k;}}
   if(bd<14){
-    if(best==='fire'){if(laser.id===null)Object.assign(laser,{id:e.pointerId,x:q.x,y:q.y,sx:q.x,sy:q.y,far:false,t:0});return;}
+    if(best==='fire'){if(laser.id===null)Object.assign(laser,{id:e.pointerId,x:q.x,y:q.y,sx:q.x,sy:q.y,far:false,t:0,on:false,skip:null});return;}
+    if(best==='mode'){setMode(!lockMode);return;}
     if(G.resume>=0)return;
     if(held.id===null&&ready(best))Object.assign(held,{id:e.pointerId,k:best,x:q.x,y:q.y,sx:q.x,sy:q.y,far:false});return;}
   if(q.x<W*.5&&stick.id===null)Object.assign(stick,{id:e.pointerId,x:q.x,y:q.y,dx:0,dy:0,hold:0,run:false});
-  else if(q.x>=W*.5&&lockOn&&swipe.id===null)Object.assign(swipe,{id:e.pointerId,x:q.x,y:q.y,sx:q.x,sy:q.y,on:false,skip:null});
+  else if(q.x>=W*.5&&lockMode&&swipe.id===null)Object.assign(swipe,{id:e.pointerId,x:q.x,y:q.y,sx:q.x,sy:q.y,on:false,skip:null});
 });
 cv.addEventListener('pointermove',e=>{const q=pos(e);
   if(e.pointerType==='mouse'){mouse.x=q.x;mouse.y=q.y;}
   if(e.pointerId===uiId){if(sliderU)slide(q,sliderU);else if(uiPress&&!inside(q,uiPress))uiPress=null;}
   if(e.pointerId===stick.id){stick.dx=q.x-stick.x;stick.dy=q.y-stick.y;}
   if(e.pointerId===held.id){held.x=q.x;held.y=q.y;if(drag()>=26)held.far=true;}
-  if(e.pointerId===laser.id){laser.x=q.x;laser.y=q.y;if(drag(laser)>=(laser.t<LASER_HOLD?26:60))laser.far=true;}
-  if(e.pointerId===swipe.id){swipe.x=q.x;swipe.y=q.y;if(scene==='play'&&!G.paused&&!G.end&&G.resume<0)swipeLock();}});
+  const live=scene==='play'&&!G.paused&&!G.end&&G.resume<0;
+  if(e.pointerId===laser.id){laser.x=q.x;laser.y=q.y;                      // 連射中門檻較高，拇指晃動不會誤換目標
+    if(!lockMode){if(drag(laser)>=26)laser.far=true;}else if(live)swipeLock(laser,laser.on||laser.t<LASER_HOLD?26:44);}
+  if(e.pointerId===swipe.id){swipe.x=q.x;swipe.y=q.y;if(live)swipeLock(swipe);}});
 function up(e,cancel){SFX.unlock();
   if(e.pointerId===uiId){const u=uiPress;uiId=uiPress=sliderU=slider=null;if(u&&!cancel)u.fn();}
   if(e.pointerId===stick.id){stick.id=null;stick.dx=stick.dy=stick.hold=0;stick.run=false;}
