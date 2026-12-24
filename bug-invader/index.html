@@ -43,7 +43,7 @@ const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOM
 const WAVE_INTERVAL=1500, WAVE_BASE=6, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
 const BOSS_MUL=[1.6,2,2.56];                  // Boss 三個階段的速度倍率：一段比一段快
 const SUM_CD=240, SUM_CD3=150, RUSH_CD3=240;   // 召喚間隔（幀）：第一二階段、第三階段小怪、第三階段六邊形
-const VERSION='2.5';                            // 改版時要和 version.txt 一起改
+const VERSION='2.6';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
@@ -293,22 +293,23 @@ class Chaser extends Enemy{
 // 從 (ax,ay) 到 (bx,by) 之間第一面擋路的牆
 function wallBetween(ax,ay,bx,by,h){const n=Math.ceil(dist(ax,ay,bx,by)/8);
   for(let i=1;i<=n;i++){const q=box(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,h),w=G.walls.find(w=>hit(q,w));if(w)return w;}return null;}
-// Flanker（三角形）：側面包抄；有牆擋路時沿牆角繞過去
+// Flanker（三角形）：側面包抄；有牆擋路時沿牆角繞過去。和 Python 版一樣可以跑出地圖外再殺回來（雷射打不到地圖外）
 class Flanker extends Enemy{
-  constructor(x,y,i){super(x,y,i,5,22);Object.assign(this,{side:pick([-1,1]),wp:null,age:0,re:rint(0,8),vx:0,vy:0});}
+  constructor(x,y,i){super(x,y,i,5,22);Object.assign(this,{side:pick([-1,1]),wp:null,age:0,re:rint(0,8),vx:0,vy:0,roam:-200});}
   plan(tx,ty){const h=this.size/2,{x,y}=this,w=wallBetween(x,y,tx,ty,h-1);
     if(!w){this.wp=null;return;}
     if(this.wp&&this.age<240&&dist(x,y,...this.wp)>7&&!wallBetween(x,y,...this.wp,h-1))return;
     const last=this.wp,m=h+6;this.age=0;this.wp=null;let best=1e9;
     for(const near of[[w],G.walls]){for(const q of near)for(const cx of[q.x-m,q.x+q.w+m])for(const cy of[q.y-m,q.y+q.h+m]){
-        const d=dist(x,y,cx,cy);if(d<9||d>420||cx<h||cy<h||cx>WW-h||cy>WH-h||inWall(cx,cy,h,G.walls))continue;
+        const d=dist(x,y,cx,cy);if(d<9||d>420||inWall(cx,cy,h,G.walls))continue;
         const cost=d+dist(cx,cy,tx,ty)+(last&&dist(cx,cy,...last)<9?200:0);
         if(cost<best&&!wallBetween(x,y,cx,cy,h-1)){best=cost;this.wp=[cx,cy];}}
       if(this.wp)break;}}
   update(tx,ty,s,ws){if(this.stun>0){super.update(tx,ty,s,ws);return;}
     this.angle+=4;this.age++;if(--this.re<=0||(this.wp&&dist(this.x,this.y,...this.wp)<7)){this.re=8;this.plan(tx,ty);}
-    const v=this.wp?this.toward(...this.wp,s,.04):this.vel(tx,ty,s);
-    this.vx+=(v[0]-this.vx)*.22;this.vy+=(v[1]-this.vy)*.22;moveW(this,this.vx,this.vy,ws);}      // 平滑轉向，轉角走弧線
+    if(!this.wp){[this.vx,this.vy]=this.vel(tx,ty,s);moveW(this,this.vx,this.vy,ws);return;}                  // 沒有牆擋路：和 Python 版一樣追側面的點，弧線切入
+    const v=this.toward(...this.wp,s,.04);
+    this.vx+=(v[0]-this.vx)*.22;this.vy+=(v[1]-this.vy)*.22;moveW(this,this.vx,this.vy,ws);}      // 繞牆角時平滑轉向
   speed(s){return Math.min(ENEMY_MAX_SPEED+.3,ENEMY_BASE_SPEED+.3+s*ENEMY_SPEED_SCALE);}
   vel(tx,ty,s){const dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy);if(d<1)return[0,0];
     return this.toward(tx-dy/d*70*this.side,ty+dx/d*70*this.side,s,.15);}
@@ -497,7 +498,7 @@ function step(){
       e.lured=true;e.bite=e.wp=null;e.stuck=e.thru=0;if(d>=1)moveW(e,(l.x-e.x)/d*sp,(l.y-e.y)/d*sp,G.walls);}}
   drop(G.lures,l=>l.pull>0||l.rep>0);
 
-  for(const e of G.enemies){if(e.lured)e.angle+=4;else e.update(p.x,p.y,G.score,G.walls);keepIn(e,e.size/2);}
+  for(const e of G.enemies){if(e.lured)e.angle+=4;else e.update(p.x,p.y,G.score,G.walls);keepIn(e,e.roam??e.size/2);}
   for(const w of G.walls)if(w.crack>0)w.crack--;
   if(G.comboT>0)G.comboT--;else G.combo=0;
 
