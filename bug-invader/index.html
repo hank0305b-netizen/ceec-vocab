@@ -41,7 +41,9 @@ const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
 const WAVE_INTERVAL=1500, WAVE_BASE=4, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
-const VERSION='2.2';                            // 改版時要和 version.txt 一起改
+const BOSS_MUL=[1.6,2,2.56];                  // Boss 三個階段的速度倍率：一段比一段快
+const SUM_CD=240, SUM_CD3=150, RUSH_CD3=240;   // 召喚間隔（幀）：第一二階段、第三階段小怪、第三階段六邊形
+const VERSION='2.3';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
@@ -343,7 +345,7 @@ function spawnEnemy(){
 
 // ───────────── Boss：KERNEL PRIME ─────────────
 class Boss{
-  constructor(x,y){Object.assign(this,{x,y,size:BOSS_SIZE,hp:BOSS_HP,sh:10,angle:0,sum:300,rcd:300,tog:0,bcd:180,flash:0,rest:0,kx:0,ky:0});}
+  constructor(x,y){Object.assign(this,{x,y,size:BOSS_SIZE,hp:BOSS_HP,sh:10,angle:0,sum:SUM_CD,rcd:RUSH_CD3,tog:0,bcd:180,flash:0,rest:0,kx:0,ky:0});}
   get phase(){const r=this.hp/BOSS_HP;return r>.6?1:r>.25?2:3;}
   get shield(){return this.sh>0&&this.phase===1;}
   get rect(){return box(this.x,this.y,this.size/2);}
@@ -363,13 +365,13 @@ class Boss{
       return;}
     this.angle+=spin;
     // 牆擋不住 Boss，但穿過牆時減速一半；沒有最小追擊距離
-    const slow=inWall(this.x,this.y,this.size/2,G.walls),v=(slow?1:2)*BOSS_SPEED*(ph===1?1.6:ph===2?1.4:2.56),dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy)||1,m=Math.min(v,d);
+    const slow=inWall(this.x,this.y,this.size/2,G.walls),v=(slow?1:2)*BOSS_SPEED*BOSS_MUL[ph-1],dx=tx-this.x,dy=ty-this.y,d=Math.hypot(dx,dy)||1,m=Math.min(v,d);
     this.x+=dx/d*m;this.y+=dy/d*m;keepIn(this,this.size/2);
     if(slow&&G.tick%5===0)burst(this.x+dx/d*16+rnd(-12,12),this.y+dy/d*16+rnd(-12,12),ORANGE,2,1,3.5,10,20,2);
     if(--this.sum<=0){
-      if(ph<3){this.sum=300;this.summon(ph===1?'chaser':'flanker');}
-      else{this.sum=180;this.summon(this.tog?'flanker':'chaser');this.tog^=1;}}
-    if(ph===3&&--this.rcd<=0){this.rcd=300;this.summon('rusher');}
+      if(ph<3){this.sum=SUM_CD;this.summon(ph===1?'chaser':'flanker');}
+      else{this.sum=SUM_CD3;this.summon(this.tog?'flanker':'chaser');this.tog^=1;}}
+    if(ph===3&&--this.rcd<=0){this.rcd=RUSH_CD3;this.summon('rusher');}
     if(ph>1&&--this.bcd<=0){this.bcd=ph===2?180:120;
       if(ph===2)for(let i=0;i<5;i++)this.shoot(Math.atan2(dy,dx)+rad(-40+i*20),BB_SPD);
       else for(let i=0;i<8;i++)this.shoot(rad(i*45+this.angle),BB_SPD*1.3);}}
