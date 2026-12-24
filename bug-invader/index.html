@@ -43,7 +43,7 @@ const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOM
 const WAVE_INTERVAL=1500, WAVE_BASE=6, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
 const BOSS_MUL=[1.6,2,2.56];                  // Boss 三個階段的速度倍率：一段比一段快
 const SUM_CD=240, SUM_CD3=150, RUSH_CD3=240;   // 召喚間隔（幀）：第一二階段、第三階段小怪、第三階段六邊形
-const VERSION='2.8';                            // 改版時要和 version.txt 一起改
+const VERSION='2.9';                            // 改版時要和 version.txt 一起改
 const RUSH_SPD=5.5;                              // 六邊形衝撞速度
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
@@ -517,7 +517,7 @@ function step(){
 
   // Boss 死亡
   let dead=false;
-  for(const b of G.bosses)if(b.hp<=0){dead=true;SFX.play('boss_die');burst(b.x,b.y,RED,60,3,15,20,50,5);burst(b.x,b.y,WHITE,40,2,10,15,35);
+  for(const b of G.bosses)if(b.hp<=0){dead=true;defeated(CODEX.find(q=>q.id==='kernel'));SFX.play('boss_die');burst(b.x,b.y,RED,60,3,15,20,50,5);burst(b.x,b.y,WHITE,40,2,10,15,35);
     floatText(b.x,b.y-40,`+${BOSS_SCORE}`,WHITE,26);G.score+=BOSS_SCORE;p.ammo=AMMO_MAX;p.bombs=BOMB_MAX;}
   if(dead){drop(G.bosses,b=>b.hp>0);
     if(!G.bosses.length){G.bossOn=false;G.bb.length=G.portals.length=G.enemies.length=0;SFX.music('normal');
@@ -549,7 +549,7 @@ function step(){
       if(dist(b.x,b.y,b.tx,b.ty)<BOMB_SPD*1.5){b.x=b.tx;b.y=b.ty;b.fuse=BOMB_FUSE;}return true;}
     SFX.play('bomb_explode');burst(b.x,b.y,CYAN,35,3,12,15,40,4);burst(b.x,b.y,CYAN_DIM,20,1,6,10,25);
     drop(G.enemies,e=>{if(dist(b.x,b.y,e.x,e.y)>BOMB_RADIUS)return true;e.hp-=BOMB_DMG;burst(e.x,e.y,RED,6,2,5,8,18,2);
-      if(e.hp>0)return true;burst(e.x,e.y,RED,20,3,8,15,30);floatText(e.x,e.y-20,`+${BOMB_SCORE}`,CYAN);G.score+=BOMB_SCORE;killAmmo(e);return false;});
+      if(e.hp>0)return true;burst(e.x,e.y,RED,20,3,8,15,30);floatText(e.x,e.y-20,`+${BOMB_SCORE}`,CYAN);G.score+=BOMB_SCORE;killAmmo(e);defeated(CODEX.find(q=>q.cls===e.constructor));return false;});
     for(const w of G.walls)if(dist(b.x,b.y,w.x+w.w/2,w.y+w.h/2)<=BOMB_RADIUS+30)w.hit();
     drop(G.walls,w=>w.hp>0);
     for(const o of G.bosses)if(hit(box(b.x,b.y,BOMB_RADIUS),o.rect)){o.hurt(BOMB_DMG,BOMB_DMG*2);burst(o.x,o.y,CYAN,10,3,8,10,22);}
@@ -561,7 +561,7 @@ function step(){
     if(l.l<=0||l.x<0||l.x>WW||l.y<0||l.y>WH)return false;
     if(Math.random()<.4)burst(l.x+rnd(-3,3),l.y+rnd(-3,3),CYAN,1,.2,1,4,10,2);
     drop(G.enemies,e=>{if(!hit(r,e.rect))return true;e.hp-=LASER_DMG;burst(l.x,l.y,CYAN,8,2,6,8,18,2);
-      if(e.hp>0)return true;SFX.play('enemy_die');burst(e.x,e.y,RED,25,2,8,15,30);floatText(e.x,e.y-20,`+${LASER_SCORE}`,YELLOW);G.score+=LASER_SCORE;killAmmo(e);return false;});
+      if(e.hp>0)return true;SFX.play('enemy_die');burst(e.x,e.y,RED,25,2,8,15,30);floatText(e.x,e.y-20,`+${LASER_SCORE}`,YELLOW);G.score+=LASER_SCORE;killAmmo(e);defeated(CODEX.find(q=>q.cls===e.constructor));return false;});
     for(const b of G.bosses)if(hit(r,b.rect)){burst(l.x,l.y,b.shield?CYAN:WHITE,b.shield?3:5,1,5,5,14,2);b.hurt(.1,LASER_DMG);}
     return true;});
 
@@ -875,7 +875,8 @@ const HELP={
   rules:()=>[['GOAL',GREEN,`Eat files and stay alive. CHALLENGE ends with a boss on wave ${BOSS_WAVE}.`],['HP',RED,`You have ${PLAYER_HP}. After a hit, nothing can hurt you for ${sec(HIT_INVULN)}.`],
       ['COMBO',ORANGE,`Eat files less than ${sec(COMBO_WINDOW)} apart to score up to x4.`],['FILES',YELLOW,`${PU_CHANCE*100}% drop a power-up. Eat all of them and the walls change.`],
       ['WAVES',YELLOW,`One every ${sec(WAVE_INTERVAL)}, or sooner if you clear the last one.`],['DANGER',RED,'Threats speed up as your score grows. See ANTIVIRUS SPD.'],
-      ['RANKING',CYAN,'Beat CHALLENGE as fast as you can. Paused time is not counted.']]};
+      ['RANKING',CYAN,'Beat CHALLENGE as fast as you can. Paused time is not counted.'],
+      ['DATABASE',CYAN,'Defeat a threat once to unlock its story.']]};
 let helpTab='controls',infoBack='title';
 function openInfo(to,back){infoBack=back;scene=to;sceneT=0;SFX.play('lock');if(to==='help')store.set('seen.help','1');}
 function closeInfo(){if(infoBack==='play'&&G&&G.paused)scene='play';else{scene='title';sceneT=60;typed=11;}}
@@ -888,13 +889,25 @@ function drawHelp(){const c=W/2,rows=HELP[helpTab]();infoHead('HOW TO PLAY',touc
   button(c-95,476,190,50,'[ BACK ]',[150,150,150],closeInfo,15);}
 
 // ───────────── 敵人圖鑑：要加新敵人，在 CODEX 多填一筆就好 ─────────────
-// cls 給一般敵人（血量、速度直接讀遊戲裡的數值）；其他類型自己填 hp / slow / fast。demo 是示範動畫，在 300×150 的小場地裡跑
+// cls 給一般敵人（血量、速度直接讀遊戲裡的數值）；其他類型自己填 hp / slow / fast。origin 是背景、habit 是習性，各最多 3 行（約 190 字元）
+// demo 是示範動畫，在 300×150 的小場地裡跑。打敗過一次才會解鎖
 const CODEX=[
-  {name:'CHASER',type:'ANTIVIRUS',sides:4,cls:Chaser,from:'WAVE 1',score:LASER_SCORE,info:'Runs straight at you. When a wall stops it for 2 seconds, it bites a hole and comes through.',tip:'Put walls between you, but do not stay behind one for long.',demo:demoChaser},
-  {name:'FLANKER',type:'ANTIVIRUS',sides:3,cls:Flanker,from:'WAVE 4',score:LASER_SCORE,info:'Aims for your side instead of you, so it curves in. It can leave the map and strike from outside.',tip:'Avoid the edge of the map. Your laser cannot hit it out there.',demo:demoFlanker},
-  {name:'RUSHER',type:'ANTIVIRUS',sides:6,cls:Rusher,from:'WAVE 7',score:LASER_SCORE,burst:RUSH_SPD,info:'Glows when you get close, then charges in a straight line and smashes any wall in its way.',tip:'Step sideways when it glows, then shoot it while it recovers.',demo:demoRusher},
-  {name:'KERNEL PRIME',type:'BOSS',sides:8,hp:BOSS_HP,slow:2*BOSS_SPEED*BOSS_MUL[0],fast:2*BOSS_SPEED*BOSS_MUL[2],from:`WAVE ${BOSS_WAVE}`,score:BOSS_SCORE,info:`Three phases, each one faster. Moves through walls at half speed and calls in more threats. After ramming you it reboots for ${sec(BOSS_REST)}.`,tip:'Break the shield with bombs. EMP and LURE do not work on it.',demo:demoBoss},
+  {id:'chaser',name:'CHASER',type:'ANTIVIRUS',sides:4,cls:Chaser,demo:demoChaser,
+   origin:'The first guard this system ever had. Its orders are one line long: find the bug, follow the bug. Nobody knows who wrote them.',
+   habit:'It never learned to walk around things. When a wall stops it, it waits, grows hungry, and starts to chew.'},
+  {id:'flanker',name:'FLANKER',type:'ANTIVIRUS',sides:3,cls:Flanker,demo:demoFlanker,
+   origin:'Built after too many bugs outran the Chasers. It was trained on recordings of every escape, and it has seen how each one ended.',
+   habit:'It never walks straight at its prey. It circles, and sometimes slips past the edge of the map, where nothing is meant to exist.'},
+  {id:'rusher',name:'RUSHER',type:'ANTIVIRUS',sides:6,cls:Rusher,demo:demoRusher,
+   origin:'It used to be a firewall. One day something got through, and it decided that standing still had been the mistake.',
+   habit:'Slow and quiet until something comes close. Then it glows red, and it no longer cares what stands in the way, walls included.'},
+  {id:'kernel',name:'KERNEL PRIME',type:'BOSS',sides:8,hp:BOSS_HP,slow:2*BOSS_SPEED*BOSS_MUL[0],fast:2*BOSS_SPEED*BOSS_MUL[2],demo:demoBoss,
+   origin:'The oldest process still running. The others are only pieces it cut from itself, and it can always call them back.',
+   habit:'The walls belong to it, so it walks through them. The more it is hurt, the faster it moves. It rests only when it has to reboot.'},
 ];
+// 打敗過的敵人（記在裝置上）。舊版沒有記錄擊殺，所以有通關時間的人直接算打敗過 Boss
+const dex=new Set((store.get('dex')||'').split(',').filter(Boolean));if(store.get('time.touch')||store.get('time.mouse'))dex.add('kernel');
+function defeated(q){if(!q||dex.has(q.id))return;dex.add(q.id);store.set('dex',[...dex].join(','));banner(96,`DATABASE UNLOCKED: ${q.name}`,CYAN);SFX.play('powerup');}
 for(const e of CODEX)if(e.cls){const q=new e.cls(0,0,0);e.hp=q.max;e.slow=q.speed(0);e.fast=q.speed(1e9);}
 const PER_PAGE=6;let entry=0,demo={t:0};
 function setEntry(i){entry=(i+CODEX.length)%CODEX.length;demo={t:0};SFX.play('lock');}
@@ -920,34 +933,34 @@ function demoRusher(d){let e=d.e;
   else if(++d.k>70)return true;
   d.draw=t=>{d.w.forEach(w=>w.draw(t));e.draw(t);};}
 function demoBoss(d){const e=d.e||(d.e=new Boss(150,64)),i=Math.floor(d.t/200)%3;e.hp=BOSS_HP*[.9,.45,.18][i];e.angle+=i<2?3:5;
-  d.note=['PHASE 1: SHIELD + CHASERS','PHASE 2: BULLETS + FLANKERS','PHASE 3: ALL THREATS'][i];d.draw=t=>e.draw(t);}
-function stepCodex(){demo.t++;if(CODEX[entry].demo(demo))demo={t:0,n:demo.n};}
+  d.note='PHASE '+(i+1);d.draw=t=>e.draw(t);}
+function stepCodex(){if(!dex.has(CODEX[entry].id))return;demo.t++;if(CODEX[entry].demo(demo))demo={t:0,n:demo.n};}
 const wrap=(s,n)=>s.split(' ').reduce((a,w)=>{const l=a[a.length-1];if((l+' '+w).trim().length>n)a.push(w);else a[a.length-1]=(l+' '+w).trim();return a;},['']);
-const badge=(x,y,r,n,a,c=E_RED)=>{poly(E_DARK,ngon(x,y,r,n,a));poly(c,ngon(x,y,r,n,a),2);poly(c,ngon(x,y,r*.5,n,a+180/n),1);};
+const badge=(x,y,r,n,a,c=E_RED,lock)=>{if(lock){poly([26,30,26],ngon(x,y,r,n,a));poly([70,80,70],ngon(x,y,r,n,a),1);text('?',r,[120,135,120],x,y-r*.55,.5);return;}
+  poly(E_DARK,ngon(x,y,r,n,a));poly(c,ngon(x,y,r,n,a),2);poly(c,ngon(x,y,r*.5,n,a+180/n),1);};
 function drawCodex(){const c=W/2,t=sceneT,e=CODEX[entry],page=Math.floor(entry/PER_PAGE),pages=Math.ceil(CODEX.length/PER_PAGE);
-  infoHead('ENEMY DATABASE',`${CODEX.length} RECORDS`,c);
+  const open=dex.has(e.id);infoHead('ENEMY DATABASE',`${CODEX.filter(q=>dex.has(q.id)).length} / ${CODEX.length} UNLOCKED`,c);
   // 左：清單
-  const L=c-430;CODEX.slice(page*PER_PAGE,page*PER_PAGE+PER_PAGE).forEach((q,k)=>{const i=page*PER_PAGE+k,y=76+k*64,on=i===entry;
+  const L=c-430;CODEX.slice(page*PER_PAGE,page*PER_PAGE+PER_PAGE).forEach((q,k)=>{const i=page*PER_PAGE+k,y=76+k*64,on=i===entry,has=dex.has(q.id);
     ui.push({x:L,y,w:220,h:58,fn:()=>setEntry(i)});rect(GREEN_DARK,L,y,220,58,0,4,on?1:.4);if(on)corner(L,y,220,58,GREEN,10);
-    badge(L+30,y+29,16,q.sides,t*(on?2:.5),on?E_RED:[130,40,40]);text(q.name,16,on?GREEN:[140,150,140],L+58,y+12);text(q.type,12,q.type==='BOSS'?ORANGE:[110,120,110],L+58,y+34);});
+    badge(L+30,y+29,16,q.sides,has?t*(on?2:.5):0,on?E_RED:[130,40,40],!has);text(has?q.name:'???',16,on?GREEN:[140,150,140],L+58,y+12);text(has?q.type:'NO DATA',12,has&&q.type==='BOSS'?ORANGE:[110,120,110],L+58,y+34);});
   // 右：示範動畫
   const X=c-190,Y=76,w=360,h=180,k=1.2;rect([4,8,4],X,Y,w,h);
   g.save();g.beginPath();g.rect(X,Y,w,h);g.clip();g.translate(X,Y);g.scale(k,k);
   g.beginPath();for(let i=0;i<=300;i+=30){g.moveTo(i,0);g.lineTo(i,150);}for(let i=0;i<=150;i+=30){g.moveTo(0,i);g.lineTo(300,i);}g.lineWidth=1;g.strokeStyle='rgba(0,120,40,.22)';g.stroke();
+  if(!open)badge(150,75,38,e.sides,0,E_RED,true);
   if(demo.p){circle(GREEN,...demo.p,18,0,.12);poly(GREEN,ngon(...demo.p,9,4,0));poly(WHITE,ngon(...demo.p,9,4,0),1);}
   if(demo.draw)demo.draw(t);g.restore();curFont=0;
   corner(X,Y,w,h,GREEN_DIM,14);if(demo.note)text(demo.note,12,ORANGE,X+w/2,Y+h-20,.5);
   // 數值
   const x=c+186,bw=244,f=v=>+v.toFixed(2),bar=(y,a,b,m,col)=>{rect(GRAY_DARK,x,y,bw,10,0,3);rect(dim(col,.45),x,y,bw*Math.min(1,b/m),10,0,3);rect(col,x,y,bw*Math.min(1,a/m),10,0,3);rect(GRAY,x,y,bw,10,1,3);};
-  text(e.name,24,e.type==='BOSS'?ORANGE:E_RED,x,Y-2);
-  text('HP',14,GREEN_DIM,x,Y+34);text(String(e.hp),14,WHITE,x+bw,Y+34,1);bar(Y+52,Math.sqrt(e.hp),Math.sqrt(e.hp),10,RED);
-  text('SPEED',14,GREEN_DIM,x,Y+72);text(`${f(e.slow)} > ${f(e.fast)}`,14,WHITE,x+bw,Y+72,1);bar(Y+90,e.slow,e.fast,6,YELLOW);
-  {const m=x+bw*PLAYER_SPEED/6;line(GREEN,m,Y+86,m,Y+104,2);text('YOU',11,GREEN,m,Y+105,.5);}
-  if(e.burst){const m=x+bw*e.burst/6;line(ORANGE,m,Y+86,m,Y+104,2);text('CHARGE',11,ORANGE,m,Y+105,.5);}
-  text('FIRST SEEN',14,GREEN_DIM,x,Y+132);text(e.from,14,WHITE,x+bw,Y+132,1);text('SCORE',14,GREEN_DIM,x,Y+156);text('+'+e.score,14,WHITE,x+bw,Y+156,1);
-  // 說明
-  let y=Y+196;const para=(h,col,s)=>{text(h,14,col,X,y);y+=22;for(const l of wrap(s,66)){text(l,15,[185,200,185],X,y);y+=21;}y+=10;};
-  para('BEHAVIOR',CYAN,e.info);para('HOW TO SURVIVE',YELLOW,e.tip);
+  text(open?e.name:'???',24,!open?[120,135,120]:e.type==='BOSS'?ORANGE:E_RED,x,Y+6);text(open?e.type:'NO DATA',13,[110,120,110],x,Y+36);
+  text('HP',15,GREEN_DIM,x,Y+72);text(open?String(e.hp):'??',15,WHITE,x+bw,Y+72,1);bar(Y+92,open?Math.sqrt(e.hp):0,open?Math.sqrt(e.hp):0,10,RED);
+  text('SPEED',15,GREEN_DIM,x,Y+122);text(open?`${f(e.slow)} > ${f(e.fast)}`:'??',15,WHITE,x+bw,Y+122,1);bar(Y+142,open?e.slow:0,open?e.fast:0,6,YELLOW);
+  if(open){const m=x+bw*PLAYER_SPEED/6;line(GREEN,m,Y+138,m,Y+156,2);text('YOU',11,GREEN,m,Y+158,.5);}
+  // 背景與習性
+  let y=Y+198;const para=(h,col,s)=>{text(h,14,col,X,y);y+=22;for(const l of wrap(s,66)){text(l,15,[185,200,185],X,y);y+=21;}y+=12;};
+  if(open){para('ORIGIN',CYAN,e.origin);para('HABITS',ORANGE,e.habit);}else para('FILE CORRUPTED',[120,135,120],'Defeat it once to recover this record.');
   button(c-95,476,190,50,'[ BACK ]',[150,150,150],closeInfo,15);
   if(pages>1){const go=n=>()=>setEntry(((page+n+pages)%pages)*PER_PAGE);button(L,476,60,50,'<',CYAN,go(-1));text(`${page+1}/${pages}`,15,CYAN,L+110,493,.5);button(L+160,476,60,50,'>',CYAN,go(1));}}
 
@@ -984,7 +997,7 @@ function drawTitle(){const t=sceneT,cx=W/2,cy=143,pulse=.65+.35*Math.sin(t*.045)
   // 右：音量與敵人剪影
   const R=Math.min(W-228,cx+330);text('─── VOLUME ───',13,GREEN_DIM,R,sy+18);volume(R+36,sy+56,120,'BGM','bgmVol');volume(R+36,sy+106,120,'SFX','sfxVol');
   text('─── THREATS ───',13,GREEN_DIM,R,sy+152);
-  CODEX.slice(0,4).forEach((q,i)=>{const x=R+22+i*50,y=sy+206;badge(x,y,17,q.sides,t*(1+i*.5));ui.push({x:x-25,y:y-28,w:50,h:56,fn:go(()=>{entry=i;demo={t:0};openInfo('codex','title');})});});
+  CODEX.slice(0,4).forEach((q,i)=>{const x=R+22+i*50,y=sy+206;const has=dex.has(q.id);badge(x,y,17,q.sides,has?t*(1+i*.5):0,E_RED,!has);ui.push({x:x-25,y:y-28,w:50,h:56,fn:go(()=>{entry=i;demo={t:0};openInfo('codex','title');})});});
   // 模式
   if(typed===11)MODES.forEach(([m,l,d],i)=>{const y=sy+20+i*82,on=i===sel,b=+store.get('best.'+m)||0;
     ui.push({x:cx-172,y,w:344,h:74,fn:()=>choose(i)});if(on)corner(cx-172,y,344,74,GREEN_DIM,12);
