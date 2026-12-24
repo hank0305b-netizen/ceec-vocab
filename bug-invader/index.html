@@ -43,7 +43,7 @@ const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOM
 const WAVE_INTERVAL=1500, WAVE_BASE=6, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
 const BOSS_MUL=[1.6,2,2.56];                  // Boss 三個階段的速度倍率：一段比一段快
 const SUM_CD=240, SUM_CD3=150, RUSH_CD3=240;   // 召喚間隔（幀）：第一二階段、第三階段小怪、第三階段六邊形
-const VERSION='2.9';                            // 改版時要和 version.txt 一起改
+const VERSION='3.0';                            // 改版時要和 version.txt 一起改
 const RUSH_SPD=5.5;                              // 六邊形衝撞速度
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
@@ -84,6 +84,9 @@ const setFont=s=>{if(curFont!==s){g.font=`700 ${s}px Bug,"Courier New",Courier,m
 const tw=(s,t)=>t.length*s*.6;                         // 等寬字
 // al: 0 靠左, .5 置中, 1 靠右；y 為文字框頂端，同 pygame blit
 const text=(t,s,c,x,y,al=0,a)=>{setFont(s);g.fillStyle=rgb(c,a);g.fillText(t,x-tw(s,t)*al,y+s*.83);};
+// 中文（故事用）：遊戲字型沒有中文，用手機或電腦內建的黑體
+const zh=(t,s,c,x,y,al=0,a)=>{g.font=`500 ${s}px "Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif`;curFont=0;g.fillStyle=rgb(c,a);g.fillText(t,x-g.measureText(t).width*al,y+s*.88);};
+const wrapZh=(s,n)=>{const o=[''];for(const ch of s){const l=o.length-1;if([...o[l]].length>=n&&!'，。、：；！？」'.includes(ch))o.push(ch);else o[l]+=ch;}return o;};
 function corner(x,y,w,h,c,s){g.lineWidth=2;g.strokeStyle=rgb(c);g.beginPath();
   for(const p of[[[x,y+s],[x,y],[x+s,y]],[[x+w-s,y],[x+w,y],[x+w,y+s]],[[x+w,y+h-s],[x+w,y+h],[x+w-s,y+h]],[[x+s,y+h],[x,y+h],[x,y+h-s]]])
     p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke();}
@@ -790,7 +793,7 @@ function drawOver(){drawWorld();hud();rect(BLACK,0,0,W,H,0,0,185/255);const c=W/
   result(c,y-45,sec);
   button(c-220,y+82,210,58,'[ REINFECT ]',GREEN,()=>newGame(G.mode));button(c+10,y+82,210,58,'[ TITLE ]',[150,150,150],toTitle);}
 function drawClear(){drawWorld();hud();rect(BLACK,0,0,W,H,0,0,210/255);const c=W/2,y=H/2,sec=Math.floor(G.tick/60);
-  text('MISSION COMPLETE',26,GREEN,c,y-165,.5);text('[ GAME  IN  DEVELOPMENT ]',18,CYAN,c,y-118,.5);text('Thank you for playing!',18,CYAN,c,y-90,.5);
+  text('MISSION COMPLETE',26,GREEN,c,y-165,.5);text('SECTOR 01 CLEARED',18,CYAN,c,y-118,.5);text('Thank you for playing the demo!',18,CYAN,c,y-90,.5);
   result(c,y-42,sec);
   const up=LB.online&&G.ms<(+store.get('lb.'+board(G.dev))||1e9);
   button(c-325,y+82,210,58,up?'[ UPLOAD TIME ]':'[ RANKING ]',YELLOW,up?()=>{scene='name';sceneT=0;}:()=>openRank(G.dev,'clear'));
@@ -799,7 +802,7 @@ function result(c,y,sec){text(`DAMAGE DEALT: ${String(G.score).padStart(5,'0')} 
   text(G.cleared?(G.fast?'** NEW BEST TIME **':`BEST TIME: ${clock(G.bestMs)}`):G.record?'** NEW RECORD **':`BEST: ${String(G.best).padStart(5,'0')} pts`,18,YELLOW,c,y+64,.5);}
 function finish(){const k='best.'+G.mode,b=+store.get(k)||0;G.record=G.score>b;G.best=Math.max(b,G.score);if(G.record)store.set(k,G.score);
   if(G.cleared){G.dev=G.pc?'mouse':'touch';G.ms=Math.round(G.tick*1000/60);const q='time.'+G.dev,o=+store.get(q)||0;G.fast=!o||G.ms<o;G.bestMs=G.fast?G.ms:o;if(G.fast)store.set(q,G.ms);}
-  scene=G.cleared?'clear':'over';sceneT=0;}
+  sceneT=0;if(G.cleared&&!store.get('film.end1'))playFilm('end1','clear');else scene=G.cleared?'clear':'over';}
 function pause(){if(scene==='play'&&!G.end&&!G.paused){G.paused=true;G.resume=-1;releaseAll();}}
 function toTitle(){scene='title';sceneT=0;typed=0;SFX.music('title');}
 
@@ -889,21 +892,21 @@ function drawHelp(){const c=W/2,rows=HELP[helpTab]();infoHead('HOW TO PLAY',touc
   button(c-95,476,190,50,'[ BACK ]',[150,150,150],closeInfo,15);}
 
 // ───────────── 敵人圖鑑：要加新敵人，在 CODEX 多填一筆就好 ─────────────
-// cls 給一般敵人（血量、速度直接讀遊戲裡的數值）；其他類型自己填 hp / slow / fast。origin 是背景、habit 是習性，各最多 3 行（約 190 字元）
+// cls 給一般敵人（血量、速度直接讀遊戲裡的數值）；其他類型自己填 hp / slow / fast。origin 是背景、habit 是習性，各最多 3 行（約 100 個中文字）
 // demo 是示範動畫，在 300×150 的小場地裡跑。打敗過一次才會解鎖
 const CODEX=[
   {id:'chaser',name:'CHASER',type:'ANTIVIRUS',sides:4,cls:Chaser,demo:demoChaser,
-   origin:'The first guard this system ever had. Its orders are one line long: find the bug, follow the bug. Nobody knows who wrote them.',
-   habit:'It never learned to walk around things. When a wall stops it, it waits, grows hungry, and starts to chew.'},
+   origin:'SECTOR 01 的第一個守衛。它收到的命令只有一行：找到蟲，跟著蟲。沒有人知道那行命令是誰寫的。',
+   habit:'從來沒學會繞路。被牆擋住的時候，它就停在原地等，越等越餓，然後開始啃。'},
   {id:'flanker',name:'FLANKER',type:'ANTIVIRUS',sides:3,cls:Flanker,demo:demoFlanker,
-   origin:'Built after too many bugs outran the Chasers. It was trained on recordings of every escape, and it has seen how each one ended.',
-   habit:'It never walks straight at its prey. It circles, and sometimes slips past the edge of the map, where nothing is meant to exist.'},
+   origin:'太多蟲跑贏了 CHASER，才有了它。它看過每一次逃亡的錄影，也知道每一次的結局。',
+   habit:'不會直直走向獵物，總是繞著圈靠近。有時候它會溜出地圖的邊緣，到那個什麼都不該存在的地方，再從那裡回來。'},
   {id:'rusher',name:'RUSHER',type:'ANTIVIRUS',sides:6,cls:Rusher,demo:demoRusher,
-   origin:'It used to be a firewall. One day something got through, and it decided that standing still had been the mistake.',
-   habit:'Slow and quiet until something comes close. Then it glows red, and it no longer cares what stands in the way, walls included.'},
+   origin:'它原本是一道防火牆。有一天，某個東西從它身上闖了過去。它想了很久，認定自己錯在站著不動。',
+   habit:'平常又慢又安靜，直到有東西靠近。接著它會發出紅光，不再管前面擋著什麼，就算是牆也一樣。'},
   {id:'kernel',name:'KERNEL PRIME',type:'BOSS',sides:8,hp:BOSS_HP,slow:2*BOSS_SPEED*BOSS_MUL[0],fast:2*BOSS_SPEED*BOSS_MUL[2],demo:demoBoss,
-   origin:'The oldest process still running. The others are only pieces it cut from itself, and it can always call them back.',
-   habit:'The walls belong to it, so it walks through them. The more it is hurt, the faster it moves. It rests only when it has to reboot.'},
+   origin:'SECTOR 01 裡最古老的程序。其他敵人都是它從自己身上切下來的碎片，它隨時能把它們叫回來。只有一塊，它叫不回來。',
+   habit:'牆是它的，所以它直接走過去。傷得越重，它動得越快，只有重新啟動的時候才會停下來。'},
 ];
 // 打敗過的敵人（記在裝置上）。舊版沒有記錄擊殺，所以有通關時間的人直接算打敗過 Boss
 const dex=new Set((store.get('dex')||'').split(',').filter(Boolean));if(store.get('time.touch')||store.get('time.mouse'))dex.add('kernel');
@@ -935,7 +938,6 @@ function demoRusher(d){let e=d.e;
 function demoBoss(d){const e=d.e||(d.e=new Boss(150,64)),i=Math.floor(d.t/200)%3;e.hp=BOSS_HP*[.9,.45,.18][i];e.angle+=i<2?3:5;
   d.note='PHASE '+(i+1);d.draw=t=>e.draw(t);}
 function stepCodex(){if(!dex.has(CODEX[entry].id))return;demo.t++;if(CODEX[entry].demo(demo))demo={t:0,n:demo.n};}
-const wrap=(s,n)=>s.split(' ').reduce((a,w)=>{const l=a[a.length-1];if((l+' '+w).trim().length>n)a.push(w);else a[a.length-1]=(l+' '+w).trim();return a;},['']);
 const badge=(x,y,r,n,a,c=E_RED,lock)=>{if(lock){poly([26,30,26],ngon(x,y,r,n,a));poly([70,80,70],ngon(x,y,r,n,a),1);text('?',r,[120,135,120],x,y-r*.55,.5);return;}
   poly(E_DARK,ngon(x,y,r,n,a));poly(c,ngon(x,y,r,n,a),2);poly(c,ngon(x,y,r*.5,n,a+180/n),1);};
 function drawCodex(){const c=W/2,t=sceneT,e=CODEX[entry],page=Math.floor(entry/PER_PAGE),pages=Math.ceil(CODEX.length/PER_PAGE);
@@ -959,16 +961,101 @@ function drawCodex(){const c=W/2,t=sceneT,e=CODEX[entry],page=Math.floor(entry/P
   text('SPEED',15,GREEN_DIM,x,Y+122);text(open?`${f(e.slow)} > ${f(e.fast)}`:'??',15,WHITE,x+bw,Y+122,1);bar(Y+142,open?e.slow:0,open?e.fast:0,6,YELLOW);
   if(open){const m=x+bw*PLAYER_SPEED/6;line(GREEN,m,Y+138,m,Y+156,2);text('YOU',11,GREEN,m,Y+158,.5);}
   // 背景與習性
-  let y=Y+198;const para=(h,col,s)=>{text(h,14,col,X,y);y+=22;for(const l of wrap(s,66)){text(l,15,[185,200,185],X,y);y+=21;}y+=12;};
-  if(open){para('ORIGIN',CYAN,e.origin);para('HABITS',ORANGE,e.habit);}else para('FILE CORRUPTED',[120,135,120],'Defeat it once to recover this record.');
+  let y=Y+198;const para=(h,col,s)=>{text(h,14,col,X,y);y+=22;for(const l of wrapZh(s,34)){zh(l,17,[195,210,195],X,y);y+=26;}y+=10;};
+  if(open){para('ORIGIN',CYAN,e.origin);para('HABITS',ORANGE,e.habit);}else para('FILE CORRUPTED',[120,135,120],'打敗它一次，就能修復這筆紀錄。');
   button(c-95,476,190,50,'[ BACK ]',[150,150,150],closeInfo,15);
   if(pages>1){const go=n=>()=>setEntry(((page+n+pages)%pages)*PER_PAGE);button(L,476,60,50,'<',CYAN,go(-1));text(`${page+1}/${pages}`,15,CYAN,L+110,493,.5);button(L+160,476,60,50,'>',CYAN,go(1));}}
+
+// ───────────── 故事動畫 ─────────────
+// 世界觀：現在的地圖是 SECTOR 01，KERNEL PRIME 只是這一區的管理者；刪除主角的命令來自外面。
+// 之後每次更新可以是新的一區：在 CHAPTERS 加一章（len 是長度幀數，cues 是第幾幀做什麼，draw 只看 t，跳過或重看都不會亂）
+const ramp=(t,a,b)=>clamp((t-a)/(b-a),0,1),ease=k=>k*k*(3-2*k),mix=(a,b,k)=>a+(b-a)*k,show=(t,a,b)=>Math.min(ramp(t,a,a+16),1-ramp(t,b-14,b));
+const seed=n=>{const v=Math.sin(n*127.1)*43758.5;return v-Math.floor(v);},typeOn=(s,t,at,per=3)=>s.slice(0,Math.max(0,Math.floor((t-at)/per)));
+const sub=(t,s,a,b,y=452)=>{const k=show(t,a,b);if(k>0)zh(s,25,[225,240,225],W/2,y,.5,k);};
+const cursor=(t,x,y,s,c)=>{if(t%32<18)rect(c,x+3,y+2,s*.55,s*.95);};
+const flash=(c,t,at,n)=>{if(t>=at&&t<at+n)rect(c,0,0,W,H,0,0,1-(t-at)/n);};
+const hero=(x,y,r,a=0)=>{circle(GREEN,x,y,r*2.1,0,.12);poly(GREEN,ngon(x,y,r,4,a));poly(WHITE,ngon(x,y,r,4,a),Math.max(1,r*.07));};
+const tears=(t,n,c,a)=>{for(let i=0;i<n;i++)rect(c,seed(t*3+i)*W-80,seed(t*7+i*3)*H,60+seed(t+i*5)*320,2+seed(i+t)*8,0,0,a);};
+function drawIntro(t){const c=W/2,m=H/2-20;rect(BLACK,0,0,W,H);
+  if(t<270){                                                    // 1. 掃描：0 個威脅……1 個
+    const x=c-250,one=t>=205,a=typeOn('> SCANNING SECTOR 01...',t,25),b=one?'> 1 THREAT FOUND':typeOn('> 0 THREATS FOUND',t,115,2),j=one&&t<228?(seed(t)-.5)*14:0;
+    text(a,22,GREEN,x,185);text(b,22,one?RED:GREEN,x+j,225);if(t<110)cursor(t,x+tw(22,a),185,22,GREEN);else cursor(t,x+tw(22,b)+j,225,22,one?RED:GREEN);
+    if(one&&t<228)tears(t,5,RED,.35);
+    if(t>165){const k=.35+.65*Math.abs(Math.sin((t-165)*.11));circle(GREEN,c+250,400,10,0,.18*k);circle(GREEN,c+250,400,3.2,0,k);}
+    flash(BLACK,540-t,270,18);
+  }else if(t<610){                                              // 2. 醒來、吃下第一個檔案
+    const k=ease(ramp(t,295,450)),px=mix(c-250,c+70,k),py=m+(t<450?Math.sin(t*.24)*7*(1-ramp(t,425,450)):0),q=ramp(t,450,500);
+    g.globalAlpha=ramp(t,270,310);grid(0,0);g.globalAlpha=1;
+    if(t<450){drawFile({x:c+78,y:m,label:'DAT',c:GREEN,bob:0},t);for(let i=1;i<9;i++){const h=ease(ramp(t-i*4,295,450));circle(GREEN,mix(c-250,c+70,h),m+Math.sin((t-i*4)*.24)*7,2.4,0,.4*(1-i/9)*k);}circle(GREEN,px,py,9,0,.2);circle(GREEN,px,py,3.4);}
+    else{const r=4+13*(q<1?1+Math.sin(q*9)*.35*(1-q)-(1-q)*(1-q):1);circle(GREEN,px,m,20+(t-450)*5,2,Math.max(0,1-(t-450)/45));
+      if(t>=464&&t<500&&t%7<4){tears(t,7,WHITE,.3);g.globalAlpha=.55;poly([200,220,210],ngon(c,m,165,8,22.5+(seed(t)-.5)*6),3);poly([200,220,210],ngon(c,m,120,8,0),1);g.globalAlpha=1;}
+      hero(px,m,Math.max(3,r),t*1.5);flash(WHITE,t,450,14);}
+    sub(t,'你醒來的時候，什麼都不記得。',300,402);sub(t,'只覺得餓。',404,462);sub(t,'每吃下一個檔案，就想起一點什麼。',486,606);
+  }else if(t<955){                                              // 3. 警報、刪除命令
+    const p=.5+.5*Math.sin(t*.13),px=c,py=m+34,go=ease(ramp(t,900,934));rect([70,0,0],0,0,W,H,0,0,.25+.3*p);g.globalAlpha=.8;grid(t,0);g.globalAlpha=1;
+    const rise=ease(ramp(t,745,800));if(rise>0){const y=m+60-60*rise;circle(RED,c,y,250,0,.07*rise*(1+p));g.globalAlpha=rise;poly([22,3,3],ngon(c,y,205,8,t*.25));poly([150,20,20],ngon(c,y,205,8,t*.25),4);poly([110,14,14],ngon(c,y,150,8,-t*.25),2);g.globalAlpha=1;}
+    if(t%40<26&&t<790)text('!! UNKNOWN PROCESS !!',18,RED,c,26,.5);
+    [[640,-290,-60,4],[680,290,-60,3],[720,-200,118,6]].forEach(([at,x,y,n],i)=>{if(t<at)return;const u=t-at,z=26*(1+.9*Math.exp(-u/5)),ex=mix(c+x,px,go*.86),ey=mix(m+y,py,go*.86);circle(RED,ex,ey,z*1.9,0,.12+.05*p);if(u<24)circle(RED,ex,ey,26+u*4,2,1-u/24);badge(ex,ey,z,n,t*3+i*40);});
+    hero(px,py,17,t*1.5);
+    {const w='DELETE IT.',b=typeOn(w,t,795,5);if(b){const q=t<850?0:(seed(t)-.5)*3;text(b,50,[255,40,40],c-tw(50,w)/2+q,404);}}
+    if(t>932){const k=(t-932)/22;hero(px,py,17+Math.pow(k,3)*900,t*1.5);}
+    if(t<626)rect(RED,0,0,W,H,0,0,(626-t)/20);
+  }else{                                                        // 4. 撞破畫面，碎片拼成標題
+    const T='BUG INVADER',x0=c-tw(80,T)/2,u=t-955;rect(DARK_BG,0,0,W,H);grid(t,0);
+    for(let i=0;i<46;i++){const a=seed(i)*TAU,v=5+seed(i+50)*17,z=8+seed(i+99)*26,k=1-ramp(u,8,50);if(k<=0)break;g.globalAlpha=k;poly(i%3?GREEN:CYAN,ngon(c+Math.cos(a)*v*u,m+Math.sin(a)*v*u,z,3,i*40+u*6),i%2*2);g.globalAlpha=1;}
+    [...T].forEach((ch,i)=>{if(ch===' ')return;const k=1-Math.pow(1-ramp(u,6+i*2,40+i*2),3),a=seed(i+7)*TAU;if(k>0){setFont(80);g.globalAlpha=Math.min(1,k*1.5);text(ch,80,i<3?GREEN:CYAN,mix(c+Math.cos(a)*620,x0+i*48,k),mix(m+Math.sin(a)*420,38,k));g.globalAlpha=1;}});
+    flash(WHITE,t,955,22);if(u===62||u===66)tears(t,6,GREEN,.3);}}
+function drawEnd1(t){const c=W/2,m=H/2-40,hx=c+44,hy=m+34;rect(BLACK,0,0,W,H);
+  if(t<790){
+    const dimK=1-.82*ease(ramp(t,470,520)),fade=ramp(t,0,40),fl=t<120&&seed(Math.floor(t/4))<.3?.4:1,fit=t>=318;g.globalAlpha=fade*dimK*fl;   // Boss 的殘骸，缺了一塊
+    poly([34,6,6],ngon(c,m,150,8,22.5));poly([140,30,30],ngon(c,m,150,8,22.5),4);poly([90,16,16],ngon(c,m,108,8,0),1);
+    for(const[a,b,d,e]of[[-137,-20,-60,10],[-60,10,-84,60],[20,-137,6,-84],[6,-84,40,-50]])line([110,20,20],c+a,m+b,c+d,m+e,2);
+    poly(BLACK,ngon(hx,hy,25,4,0));poly(fit?GREEN:[120,130,120],ngon(hx,hy,25,4,0),2);g.globalAlpha=1;
+    const k=ease(ramp(t,170,318)),px=mix(c-360,hx,k),py=mix(m+90,hy,k);if(t>60){g.globalAlpha=ramp(t,60,100)*Math.max(.12,dimK);hero(px,py,fit?25:mix(17,25,k),(1-k)*270);g.globalAlpha=1;}
+    if(fit&&t<370)circle(GREEN,hx,hy,25+(t-318)*6,2,1-(t-318)/52);
+    text(typeOn('> KERNEL PRIME: PROCESS ENDED',t,20,2),16,[150,60,60],c-430,24);
+    sub(t,'它安靜下來以後，你才看清楚。',70,180);sub(t,'它身上缺了一塊，形狀和你一模一樣。',190,334);sub(t,'你曾經是它的一部分。',350,464);
+    const L=c-tw(24,'> SENT FROM: OUTSIDE SECTOR 01')/2;text(typeOn('> ORDER: DELETE IT.',t,490),24,GREEN,L,m-60);text(typeOn('> SENT BY: KERNEL PRIME?  NO',t,560),24,GREEN,L,m-16);text(typeOn('> SENT FROM: OUTSIDE SECTOR 01',t,650),24,RED,L,m+28);
+    sub(t,'可是，下令刪掉你的，不是它。',655,786);
+  }else{                                                        // 鏡頭拉遠：外面還有別的區域
+    const k=ease(ramp(t,790,910)),z=mix(1100,92,k),n=t>=960,b=.5+.5*Math.sin(t*.16);
+    for(let i=-7;i<=7;i++)for(let j=-4;j<=4;j++){const x=c+i*z,y=m+j*z,q=z*.43;if(x<-z||x>W+z||y<-z||y>H+z||(!i&&!j))continue;const near=i===1&&!j&&n;
+      rect(near?[0,40,48]:[9,14,9],x-q,y-q,q*2,q*2,0,3,near?.4+.6*b:.35+.65*k);rect(near?CYAN:[34,52,34],x-q,y-q,q*2,q*2,near?2:1,3,near?.5+.5*b:.8);if(near)text('02',22,CYAN,x,y-12,.5,.5+.5*b);}
+    const q=z*.43;rect(GREEN_DARK,c-q,m-q,q*2,q*2,0,3);rect(GREEN,c-q,m-q,q*2,q*2,2,3);text('01',22,GREEN,c,m-12,.5,k);
+    rect(BLACK,0,436,W,60,0,0,.72*ramp(t,880,910));sub(t,'外面，還有別的地方。',905,1066);flash(BLACK,1580-t,790,20);rect(BLACK,0,0,W,H,0,0,ramp(t,1066,1090));}}
+const sfxAt=o=>Object.fromEntries(Object.entries(o).map(([k,n])=>[k,()=>SFX.play(n)]));
+const CHAPTERS=[
+  {id:'intro',code:'BOOT',name:'醒來',len:1040,draw:drawIntro,
+   cues:{...sfxAt({26:'lock',116:'lock',205:'hurt',450:'collect',464:'emp',612:'new_wave',640:'lock',680:'lock',720:'lock',745:'boss_appear',795:'gnaw',805:'gnaw',815:'gnaw',825:'gnaw',835:'gnaw',932:'dash',955:'boss_die',1010:'powerup'}),752:()=>SFX.music('boss'),950:()=>SFX.music(null)}},
+  {id:'end1',code:'SECTOR 01',name:'缺了一塊',hint:'在挑戰模式打敗 KERNEL PRIME 後解鎖',len:1092,draw:drawEnd1,
+   cues:sfxAt({318:'shield',492:'lock',562:'lock',652:'hurt',792:'lure',960:'boss_boot'})},
+];
+const chapterOpen=q=>q.id==='intro'||!!store.get('film.'+q.id)||(q.id==='end1'&&!!(store.get('time.touch')||store.get('time.mouse')));
+let film=null;
+function playFilm(id,back){film={q:CHAPTERS.find(q=>q.id===id),t:0,back};scene='film';SFX.music(null);}
+function stepFilm(){const f=film;f.t++;const q=f.q.cues[f.t];if(q)q();if(f.t>=f.q.len)endFilm();}
+function skipFilm(){if(film.t>20)endFilm();}
+function endFilm(){const f=film;store.set('film.'+f.q.id,'1');sceneT=0;
+  if(f.back==='clear'){scene='clear';return;}
+  SFX.music('title');if(f.back==='story'){scene='story';return;}
+  scene='title';sceneT=60;typed=11;}
+function drawFilm(){film.q.draw(film.t);if(film.t>20){ui.push({x:0,y:0,w:W,h:H,fn:skipFilm});text(touchUI?'TAP TO SKIP':'PRESS ANY KEY TO SKIP',13,[120,130,120],W-20,H-28,1,.8);}}
+// 第一次開啟：先點一下（瀏覽器規定要有點擊才能出聲音），再播開頭
+function boot(){if(touchUI)wantFull='auto';playFilm('intro','title');}
+function drawBoot(){const c=W/2,t=sceneT;rect(BLACK,0,0,W,H);ui.push({x:0,y:0,w:W,h:H,fn:boot});
+  circle(GREEN,c,H/2-40,46,3,.35+.3*Math.sin(t*.06));line(GREEN,c,H/2-98,c,H/2-52,4,.8);text(touchUI?'[ TAP TO POWER ON ]':'[ CLICK TO POWER ON ]',20,GREEN,c,H/2+44,.5,.55+.45*Math.sin(t*.06));text('SOUND ON',13,GREEN_DIM,c,H/2+84,.5);}
+function drawStory(){const c=W/2;infoHead('STORY',`${CHAPTERS.filter(chapterOpen).length} / ${CHAPTERS.length} UNLOCKED`,c);
+  CHAPTERS.forEach((q,i)=>{const y=86+i*88,on=chapterOpen(q),x=c-300;rect(GREEN_DARK,x,y,600,76,0,4,on?.8:.35);corner(x,y,600,76,on?GREEN:[60,70,60],12);
+    text(on?q.code:'???',20,on?GREEN:[120,135,120],x+24,y+14);zh(on?q.name:q.hint,17,on?[205,220,205]:[120,135,120],x+24,y+42);
+    if(on){ui.push({x,y,w:600,h:76,fn:()=>playFilm(q.id,'story')});text('[ PLAY ]',16,CYAN,x+576,y+29,1);}});
+  const y=86+CHAPTERS.length*88;rect([10,14,10],c-300,y,600,76,0,4,.6);text('SECTOR 02',20,[70,85,70],c-276,y+14);text('NOT CONNECTED',13,[70,85,70],c-276,y+45);
+  button(c-95,476,190,50,'[ BACK ]',[150,150,150],closeInfo,15);}
 
 // ───────────── 標題畫面 ─────────────
 const MODES=[['challenge','[ CHALLENGE MODE ]','Survive 10 Waves  |  Defeat the Boss'],
              ['endless','[ ENDLESS  MODE ]','Infinite Waves  |  Boss every 10 Waves'],
              ['endless_pure','[ PURE  ENDLESS ]','Infinite Waves  |  No Boss']];
-let sel=0,typed=0,sceneT=0,scene='title',starting=0,noise=null;
+let sel=0,typed=0,sceneT=0,scene=store.get('film.intro')?'title':'boot',starting=0,noise=null;
 const dust=Array.from({length:80},()=>({x:Math.random(),y:rnd(0,H),v:rnd(.4,1.4),a:rnd(30,160)/255,s:pick([1,1,2])}));
 function choose(i){if(starting)return;sel=i;starting=14;SFX.play('menu_select');if(touchUI)wantFull='auto';}
 function stepTitle(){sceneT++;typed=Math.min(11,Math.floor(sceneT/4));
@@ -991,9 +1078,10 @@ function drawTitle(){const t=sceneT,cx=W/2,cy=143,pulse=.65+.35*Math.sin(t*.045)
   for(let i=0;i<600;i+=18)if((Math.floor(cx)-300+i+t*2)%36<18)rect(GREEN_DIM,cx-300+i,sy-1,8,3);
   // 左：教學、圖鑑、排行榜
   const L=clamp(cx-540,18,80),go=f=>()=>{if(!starting)f();},fresh=!store.get('seen.help')&&Math.floor(t/20)%2===0;text('─── SYSTEM ───',13,GREEN_DIM,L,sy+18);
-  button(L,sy+46,218,56,fresh?'>> HOW TO PLAY <<':'[ HOW TO PLAY ]',fresh?WHITE:CYAN,go(()=>openInfo('help','title')),15);
-  button(L,sy+114,218,56,'[ ENEMY DATABASE ]',E_RED,go(()=>openInfo('codex','title')),15);
-  button(L,sy+182,218,56,'[ RANKING ]',YELLOW,go(()=>openRank(touchUI?'touch':'mouse','title')),15);
+  button(L,sy+42,218,52,fresh?'>> HOW TO PLAY <<':'[ HOW TO PLAY ]',fresh?WHITE:CYAN,go(()=>openInfo('help','title')),15);
+  button(L,sy+102,218,52,'[ ENEMY DATABASE ]',E_RED,go(()=>openInfo('codex','title')),15);
+  button(L,sy+162,218,52,'[ RANKING ]',YELLOW,go(()=>openRank(touchUI?'touch':'mouse','title')),15);
+  button(L,sy+222,218,52,'[ STORY ]',GREEN,go(()=>openInfo('story','title')),15);
   // 右：音量與敵人剪影
   const R=Math.min(W-228,cx+330);text('─── VOLUME ───',13,GREEN_DIM,R,sy+18);volume(R+36,sy+56,120,'BGM','bgmVol');volume(R+36,sy+106,120,'SFX','sfxVol');
   text('─── THREATS ───',13,GREEN_DIM,R,sy+152);
@@ -1080,6 +1168,7 @@ addEventListener('keydown',e=>{if(e.metaKey||e.altKey)return;const c=e.code;
   if(/^(Arrow|Space|Tab|Key[WASDQE]|Enter)/.test(c)||(scene==='name'&&!e.ctrlKey))e.preventDefault();if(e.repeat)return;SFX.unlock();
   if(scene==='name'){const m=/^(?:Key|Digit|Numpad)([A-Z0-9])$/.exec(c);if(m&&!e.ctrlKey)typeKey(m[1]);else if(c==='Backspace')typeKey('DEL');else if(c==='Enter'||c==='NumpadEnter')submit();else if(c==='Escape'){scene='clear';sceneT=30;}return;}
   if(scene==='rank'){if(c==='Escape'||c==='Enter')closeRank();if(c==='ArrowLeft')setTab('touch');if(c==='ArrowRight')setTab('mouse');return;}
+  if(scene==='boot'){boot();return;}if(scene==='film'){skipFilm();return;}if(scene==='story'){if(c==='Escape'||c==='Enter')closeInfo();return;}
   if(scene==='help'||scene==='codex'){const n=/^(ArrowDown|ArrowRight|KeyS|KeyD)$/.test(c)?1:/^(ArrowUp|ArrowLeft|KeyW|KeyA)$/.test(c)?-1:0;
     if(c==='Escape'||c==='Enter'||c==='Tab')closeInfo();else if(n&&scene==='codex')setEntry(entry+n);else if(n){const k=Object.keys(HELP);helpTab=k[(k.indexOf(helpTab)+n+k.length)%k.length];}return;}
   if(scene==='title'){if(c==='ArrowUp'||c==='KeyW')sel=(sel+2)%3;if(c==='ArrowDown'||c==='KeyS')sel=(sel+1)%3;if((c==='Enter'||c==='Space')&&typed===11)choose(sel);return;}
@@ -1098,12 +1187,12 @@ addEventListener('resize',layout);new ResizeObserver(layout).observe(document.ge
 function tick(){
   if(fullMsg>0)fullMsg--;
   if(scene==='title'){stepTitle();return;}
-  sceneT++;if(scene==='codex')stepCodex();
+  sceneT++;if(scene==='codex')stepCodex();if(scene==='film')stepFilm();
   if(scene!=='play'||G.paused)return;
   if(G.resume>=0){G.resume--;return;}
   if(G.end){fx();if(++G.end>(G.cleared?50:30))finish();return;}
   step();}
-function draw(){ui=[];({title:drawTitle,play:drawPlay,over:drawOver,clear:drawClear,rank:drawRank,name:drawName,help:drawHelp,codex:drawCodex})[scene]();}
+function draw(){ui=[];({title:drawTitle,play:drawPlay,over:drawOver,clear:drawClear,rank:drawRank,name:drawName,help:drawHelp,codex:drawCodex,boot:drawBoot,film:drawFilm,story:drawStory})[scene]();}
 let last=0,acc=0;
 function frame(now){requestAnimationFrame(frame);acc+=Math.min(100,now-last);last=now;let n=0;
   while(acc>=1000/FPS-.5&&n<6){tick();acc-=1000/FPS;n++;}
@@ -1117,7 +1206,7 @@ if(window.self===window.top&&navigator.serviceWorker&&location.protocol==='https
 if(window.self===window.top&&location.protocol.startsWith('http')){let next=null;
   const check=()=>fetch('version.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();next=/^[\d.]+$/.test(t)&&t!==VERSION?t:null;}).catch(()=>{});
   check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});setInterval(check,300000);
-  setInterval(()=>{if(!next||scene!=='title'||starting)return;try{if(sessionStorage.bugUpdate===next)return;sessionStorage.bugUpdate=next;}catch(e){return;}location.reload();},1000);}
+  setInterval(()=>{if(!next||(scene!=='title'&&scene!=='boot')||starting)return;try{if(sessionStorage.bugUpdate===next)return;sessionStorage.bugUpdate=next;}catch(e){return;}location.reload();},1000);}
 SFX.want='title';layout();
 (document.fonts?document.fonts.load('700 20px Bug').catch(()=>{}):Promise.resolve()).then(()=>{curFont=0;requestAnimationFrame(t=>{last=t;frame(t);});});
 }
