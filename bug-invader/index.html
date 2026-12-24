@@ -41,12 +41,11 @@ const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
 const WAVE_INTERVAL=1500, WAVE_BASE=4, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
-const VERSION='2.1';                            // 改版時要和 version.txt 一起改
+const VERSION='2.2';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
 const LOCK_CONE = 45*Math.PI/180;    // 滑動鎖定：滑動方向左右各 45° 內的敵人
-const LOCK_RANGE=LASER_SPEED*LASER_LIFE-20;      // 雷射打得到的距離內都能鎖，包括畫面外
 const LASER_HOLD=10, BURST=2, BURST_GAP=5, KILL_AMMO=1, KILL_AMMO_P=.5;   // 按住幾幀後開始連射；滑動攻擊一次幾發、間隔幾幀
 const FIRE_CD  = 10;                 // 按住雷射鍵的連射間隔（幀）
 
@@ -431,18 +430,18 @@ function throwBomb(tx,ty){const p=G.p;if(!p.bombs)return;p.bombs--;
 // 瞄準：只打手動鎖定的敵人；沒有鎖定就往面對的方向直射，不會自動瞄準
 function blocked(ax,ay,bx,by){const n=Math.ceil(dist(ax,ay,bx,by)/12);
   for(let i=1;i<n;i++)if(inWall(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,6,G.walls))return true;return false;}
-function findTarget(){const p=G.p,e=G.lock;if(!e)return null;
+function findTarget(){const e=G.lock;if(!e)return null;
   if(!lockMode||!(G.enemies.includes(e)||G.bosses.includes(e)))return G.lock=null;
-  if(dist(p.x,p.y,e.x,e.y)<=LOCK_RANGE+40)G.lockOut=0;else if(++G.lockOut>90)return G.lock=null;       // 超出射程 1.5 秒才解除
-  return e;}
+  if(onScreen(e.x,e.y,e.size/2)){G.lockOut=0;return e;}                  // 跑出畫面就不瞄準；1.5 秒內回來會接回鎖定
+  if(++G.lockOut>90)G.lock=null;return null;}
 // 滑動鎖定：從主角往滑動方向找敵人，方向越準越優先，差不多準才比遠近。
 // 3 秒內往同一個方向再滑，會依序換成那個方向還沒選過的敵人
 const turn=(a,b)=>{const k=Math.abs(a-b)%TAU;return k>Math.PI?TAU-k:k;};
 function swipeLock(o,min=24){const p=G.p,dx=o.x-o.sx,dy=o.y-o.sy;if(Math.hypot(dx,dy)<min)return;
   const a=Math.atan2(dy,dx),find=()=>{let best=null,bs=1e9;
     for(const e of[...G.enemies,...G.bosses]){const d=dist(p.x,p.y,e.x,e.y),k=turn(Math.atan2(e.y-p.y,e.x-p.x),a);
-      if(d>LOCK_RANGE||k>LOCK_CONE||G.lockSeen.includes(e))continue;
-      const q=k/rad(10)+d/400+(onScreen(e.x,e.y)?0:1)-(o.on&&e===G.lock?.5:0);if(q<bs){bs=q;best=e;}}
+      if(!onScreen(e.x,e.y)||k>LOCK_CONE||G.lockSeen.includes(e))continue;
+      const q=k/rad(10)+d/400-(o.on&&e===G.lock?.5:0);if(q<bs){bs=q;best=e;}}
     return best;};
   if(!o.on){const again=G.lock&&G.lockT<180&&turn(a,G.lockDir)<rad(30);
     if(!again)G.lockSeen=[];if(G.lock&&(again||find()===G.lock))G.lockSeen.push(G.lock);G.lockDir=a;}
@@ -648,8 +647,7 @@ function threats(){const cx=W/2,cy=HUD_H+(H-HUD_H)/2,hw=W/2-16,hh=(H-HUD_H)/2-16
   for(const e of[...G.enemies,...G.bosses]){if(onScreen(e.x,e.y,8))continue;const boss=e.size===BOSS_SIZE;
     const dx=e.x-cam.x-cx,dy=e.y-cam.y+HUD_H-cy,k=Math.min(hw/Math.abs(dx||1),hh/Math.abs(dy||1)),far=dist(e.x,e.y,G.p.x,G.p.y);
     const q=ngon(cx+dx*k,cy+dy*k,boss?13:9,3,Math.atan2(dy,dx)*180/Math.PI);
-    g.globalAlpha=clamp(1.35-far/1000,.3,1);poly(boss?WHITE:E_RED,q);g.globalAlpha=1;
-    if(e===G.lock){poly(WHITE,q,2);corner(cx+dx*k-14,cy+dy*k-14,28,28,WHITE,8);}}}                   // 鎖定的敵人在畫面外
+    g.globalAlpha=clamp(1.35-far/1000,.3,1);poly(boss?WHITE:E_RED,q);g.globalAlpha=1;}}
 const mmss=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
 function bossHud(){const b=G.mode==='challenge'&&G.bosses[0];if(!b)return;
   const w=Math.min(500,W-420),x=W/2-w/2,y=HUD_H+26,k=b.hp/BOSS_HP;
