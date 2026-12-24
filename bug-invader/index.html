@@ -41,13 +41,13 @@ const LURE_RADIUS=200, LURE_PULL=90, LURE_REPEL=40, LURE_PULL_SPD=4, LURE_REPEL_
 const LASER_CD=8, LASER_SPEED=18, LASER_LIFE=45, LASER_W=3, LASER_DMG=1, LASER_SCORE=50, AMMO_MAX=10, AMMO_REGEN=90;
 const BOMB_MAX=5, BOMB_REGEN=600, BOMB_RADIUS=100, BOMB_SPD=8, BOMB_FUSE=30, BOMB_DMG=3, BOMB_SCORE=30;
 const WAVE_INTERVAL=1500, WAVE_BASE=4, BOSS_WAVE=10, BOSS_HP=100, BOSS_SCORE=1000, BOSS_SIZE=44, BOSS_SPEED=.68, BB_SPD=3.2, BOSS_REST=120;
-const VERSION='2.0';                            // 改版時要和 version.txt 一起改
+const VERSION='2.1';                            // 改版時要和 version.txt 一起改
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX=180, STAMINA_MIN=20, GRID=40;
 
 const LOCK_CONE = 45*Math.PI/180;    // 滑動鎖定：滑動方向左右各 45° 內的敵人
 const LOCK_RANGE=LASER_SPEED*LASER_LIFE-20;      // 雷射打得到的距離內都能鎖，包括畫面外
-const LASER_HOLD=10, BURST=2, BURST_GAP=5, KILL_AMMO=1;   // 按住幾幀後開始連射；滑動攻擊一次幾發、間隔幾幀
+const LASER_HOLD=10, BURST=2, BURST_GAP=5, KILL_AMMO=1, KILL_AMMO_P=.5;   // 按住幾幀後開始連射；滑動攻擊一次幾發、間隔幾幀
 const FIRE_CD  = 10;                 // 按住雷射鍵的連射間隔（幀）
 
 // ───────────── 小工具 ─────────────
@@ -415,7 +415,7 @@ function emp(){const p=G.p;if(p.empCd)return;p.empCd=CD_EMP;p.empR=0;p.empA=220;
 function lure(){const p=G.p;if(p.lureCd)return;p.lureCd=CD_LURE;G.lures.push({x:p.x,y:p.y,pull:LURE_PULL,rep:0,t:0});SFX.play('lure');
   for(let i=0;i<12;i++)burst(p.x,p.y,PURPLE,1,2,6,15,35,3,rad(i*30));}
 function shoot(ux,uy){const p=G.p;G.lasers.push({x:p.x,y:p.y,vx:ux*LASER_SPEED,vy:uy*LASER_SPEED,l:LASER_LIFE});SFX.play('laser');}
-function killAmmo(e){const p=G.p,n=Math.min(KILL_AMMO,AMMO_MAX-p.ammo);if(n<=0)return;p.ammo+=n;floatText(e.x,e.y-2,`+${n} AMMO`,CYAN);}   // 擊殺回彈
+function killAmmo(e){if(Math.random()>=KILL_AMMO_P)return;const p=G.p,n=Math.min(KILL_AMMO,AMMO_MAX-p.ammo);if(n<=0)return;p.ammo+=n;floatText(e.x,e.y-2,`+${n} AMMO`,CYAN);}   // 擊殺有一半機率回彈
 function fire(){const p=G.p;if(p.laserCd||!p.ammo)return;const a=aimPoint(),d=dist(a.x,a.y,p.x,p.y)||1;
   shoot((a.x-p.x)/d,(a.y-p.y)/d);p.ammo--;p.laserCd=mouse.on?LASER_CD:FIRE_CD;}
 // 每幀處理雷射鍵：LOCK 模式點＝一發、按住＝連射；AIM 模式放開＝射 BURST 發
