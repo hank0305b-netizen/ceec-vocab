@@ -70,7 +70,7 @@ const STORY_SUM=1.4;                    // 故事模式：王叫小怪的間隔�
 const STORY_MUL=[1.6,1.9,2.2], WALL_SLOW3=.75;
 const BOSS_MUL=[1.6,2,2.56];                  // Boss 三個階段的速度倍率：一段比一段快
 const every=n=>Math.round(n*(flow()?STORY_SUM:1)), SUM_CD=240, SUM_CD3=150, RUSH_CD3=240;   // 召喚間隔（幀）：第一二階段、第三階段小怪、第三階段六邊形
-const VERSION='8.0 TEST';                            // 改版時要和 version.txt 一起改
+const VERSION='8.0 TEST 1229-1641';                            // 改版時要和 version.txt 一起改
 const RUSH_SPD=5.5;                              // 六邊形衝撞速度
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX0=180, STAMINA_MIN=20, GRID=40;
@@ -4935,5 +4935,6 @@ SFX.want='title';document.documentElement.lang=lang==='zh'?'zh-Hant':'en';layout
 (document.fonts?Promise.all([document.fonts.load('700 20px Bug'),document.fonts.load('700 20px BugZh','中')]).catch(()=>{}):Promise.resolve()).then(()=>{curFont=0;requestAnimationFrame(t=>{last=t;frame(t);});});
 }
 </script>
+<script>if('serviceWorker' in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});</script>
 </body>
 </html>
