@@ -70,7 +70,7 @@ const STORY_SUM=1.4;                    // 故事模式：王叫小怪的間隔�
 const STORY_MUL=[1.6,1.9,2.2], WALL_SLOW3=.75;
 const BOSS_MUL=[1.6,2,2.56];                  // Boss 三個階段的速度倍率：一段比一段快
 const every=n=>Math.round(n*(flow()?STORY_SUM:1)), SUM_CD=240, SUM_CD3=150, RUSH_CD3=240;   // 召喚間隔（幀）：第一二階段、第三階段小怪、第三階段六邊形
-const VERSION='8.0 TEST 1231-0712';                            // 改版時要和 version.txt 一起改
+const VERSION='8.0 TEST 1231-0714';                            // 改版時要和 version.txt 一起改
 const RUSH_SPD=5.5;                              // 六邊形衝撞速度
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX0=180, STAMINA_MIN=20, GRID=40;
@@ -4528,7 +4528,7 @@ function load1(){const d=readSave();if(!d){startMode('new');return;}loading=true
   for(const q of M.chutes)if((d.known||[]).includes(xy(q)))q.on=true;
   M.shard=0;respawn();M.shard=d.shard;M.shade=shadeHome(d.shade||null);if(M.shade&&(!roomAt(M.shade.x,M.shade.y)||inWall(M.shade.x,M.shade.y,12,G.walls.filter(w=>w.solid)))){const c=M.cp||M.start;M.shade.x=c.x+40;M.shade.y=c.y+50;}loading=false;}
 function startMode(m){if(m==='story'){openSlots();return;}if(m==='cont'){loadMap();return;}if(m==='new'||m==='room'){CARRY2=null;applyUp({});MAP=freshMap();OPT=m==='room'?{all:1,room:1}:{};newGame('map');if(OPT.room)enterRoom(G);else G.slot=SLOT;return;}newGame(m);}
-function setModes(){MODES.length=0;MODES.push(['story','[ STORY MODE ]','Three saves  |  Wake up where you last saved']);MODES.push(['room','[ BOSS ROOM ]',!AREA1?'Test: all skills, straight to the boss':store.get('beat.kernel')?'KERNEL PRIME  |  Race for the ranking':'LOCKED - BEAT THE BOSS ONCE IN STORY MODE']);if(sel>=MODES.length)sel=0;}
+function setModes(){MODES.length=0;MODES.push(['story','[ STORY MODE ]','Three saves  |  Wake up where you last saved']);if(sel>=MODES.length)sel=0;}
 addEventListener('pagehide',()=>saveMap());document.addEventListener('visibilitychange',()=>{if(document.hidden)saveMap();});
 // ───────────── 長廊專用音樂：hush（登場前）、chase（追逐）。分段慢慢算，不會卡畫面 ─────────────
 function genTrack(name,sr,dur,build,vol){const N=Math.floor(sr*dur),a=new Float32Array(N),ops=[];
