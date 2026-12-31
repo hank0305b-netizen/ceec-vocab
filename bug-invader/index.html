@@ -70,7 +70,7 @@ const STORY_SUM=1.4;                    // 故事模式：王叫小怪的間隔�
 const STORY_MUL=[1.6,1.9,2.2], WALL_SLOW3=.75;
 const BOSS_MUL=[1.6,2,2.56];                  // Boss 三個階段的速度倍率：一段比一段快
 const every=n=>Math.round(n*(flow()?STORY_SUM:1)), SUM_CD=240, SUM_CD3=150, RUSH_CD3=240;   // 召喚間隔（幀）：第一二階段、第三階段小怪、第三階段六邊形
-const VERSION='8.0 TEST 1231-1812';                            // 改版時要和 version.txt 一起改
+const VERSION='8.0 TEST 1231-2040';                            // 改版時要和 version.txt 一起改
 const RUSH_SPD=5.5;                              // 六邊形衝撞速度
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX0=180, STAMINA_MIN=20, GRID=40;
@@ -3201,7 +3201,7 @@ class HotCube extends Cube{update(...a){super.update(...a);if(this.n>=3)this.gon
 const HX=960,HY=540,CHU=[[0,300,1],[0,780,1],[1920,300,-1],[1920,780,-1]],MELD={a:34,a2:64,b:92,b2:122,eat:148,end:206};
 // 先推進波次：撿檔案送進回收門，送滿進下一波（s 廢料、o 小火爐、n 夾鉗、p 撿拾者）。最後一波是兩件作品，打完王才出來
 // n 這波總共丟幾隻、cap 場上最多幾隻、gap 隔幾格丟一隻、w 從這袋裡抽（s 醒著的廢料、r 殘影）、ev 場地機關。照第一區最終王的壓力調的
-const HALLW=[{q:3,n:12,cap:7,gap:36,w:'sssrrrpn'},{q:4,n:15,cap:10,gap:32,w:'rrrnnnssp',ev:'stamp'},{q:4,n:15,cap:11,gap:32,w:'rrooossnn',ev:'fire'},{q:5,n:20,cap:14,gap:26,w:'rrrnnooossp',ev:'both'}],HK={s:'scrap',o:'stove',n:'clamp',p:'picker',r:'remnant'};let hallSkip=0;
+const HALLW=[{q:3,n:12,cap:7,gap:36,w:'sssrrrpn'},{q:4,n:15,cap:10,gap:32,w:'rrrnnnssp',ev:'stamp'},{q:4,n:15,cap:11,gap:32,w:'rrooosss',ev:'fire'},{q:5,n:20,cap:14,gap:26,w:'rrrnnooossp',ev:'both'}],HK={s:'scrap',o:'stove',n:'clamp',p:'picker',r:'remnant'};let hallSkip=0;
 function hallStart(){const p=G.p;for(const k of['enemies','purge','heaps','bb','files','carry','portals','saves','bosses','born'])G[k].length=0;Object.assign(G,{bossOn:false,wave:0,voids:new Set(),done:0,quota:1e6,purgeT:700,heapT:600,stage:1});p.ammo=AMMO_MAX;p.inv=60;Object.assign(p,{x:HX,y:WH-150,trail:[]});loadFx2();
   G.fx={stamps:[],coals:[],burns:[],quake:0,rooms:[{x:0,y:0,w:WW,h:WH}],arenas:[],pods:[],gate:0,gw:0,top:40,ev:{k:'in',t:0},wreck:[],broke:0,re:600,iris:0};
   G.walls=genBlocks(p.x,p.y).filter(w=>{const x=w.x+w.w/2,y=w.y+w.h/2;return!(Math.abs(x-HX)<190&&(y<260||y>WH-300))&&Math.hypot(x-HX,y-HY)>290;});newPort();moveCam(true);SFX.play('hatch');SFX.music('hall');
@@ -3209,11 +3209,13 @@ function hallStart(){const p=G.p;for(const k of['enemies','purge','heaps','bb','
 // 兩件作品同場時輪流出招，不會同時衝過來
 const busyMate=e=>!!(G.fx&&G.fx.co)||G.enemies.some(o=>o!==e&&(o.chg||o.press>0||o.stp>0||o instanceof Lord&&/^(aim|fire|brace|rush|dig)$/.test(o.st)));
 function podWave(s){let n=0;s.replace(/([sonp])(\d+)/g,(_,k,c)=>{for(let i=0;i<+c;i++)pod(HK[k],n++*14);});SFX.play('hatch');return n;}
-const awake2=()=>G.enemies.filter(e=>!e.asleep&&!e.cube).length;
+// 倒在地上的廢料還會再站起來，也算場上的一隻。兩件作品那一波它們起不來，不算
+const downN=e=>e instanceof Scrap&&!e.gone&&!pairOn();
+const awake2=()=>G.enemies.filter(e=>(!e.asleep||downN(e))&&!e.cube).length;
 function hallNext(){const F=G.fx,p=G.p;if(G.wave>0)F.sg=1;else F.got=[];G.wave++;G.done=0;if(p.hp<PLAYER_HP&&(G.wave===3||G.wave===5)){p.hp++;floatText(p.x,p.y-66,'+1 HP',GREEN);}
   if(G.wave>HALLW.length){G.quota=0;G.files.length=0;startWorks();return;}const W=HALLW[G.wave-1];G.quota=W.q;F.ev=null;F.left=W.n;F.sp=F.sg?SG.len-10:0;F.tk=0;if(!F.keep)newPort();F.keep=0;stockFiles();banner(-60,`WAVE ${G.wave}  +${W.n} UNITS`,RED);SFX.play('hatch');SFX.play('new_wave');}
 // 一隻接一隻丟，場上滿了就等；丟完這波的數量之後只慢慢補（剩不到一半才補，2.5 秒一隻），清掉就能喘口氣
-function stepWave(F,p){const W=HALLW[G.wave-1];if(!W)return;if(G.carry.length)F.had=1;const on=awake2()+F.pods.length;F.tk++;
+function stepWave(F,p){const W=HALLW[G.wave-1];if(!W)return;if(G.carry.length)F.had=1;const on=awake2()+F.pods.length+G.born.length;F.tk++;
   if(--F.sp<=0){const low=F.left<=0&&on<Math.ceil(W.cap*.5);if(F.left>0&&on<W.cap||low){let k=pick([...W.w]);const has=c=>G.enemies.filter(e=>e instanceof KINDS[HK[c]]).length+F.pods.filter(q=>q.kind===HK[c]).length;if(has(k)>=({r:4,o:3,n:3,p:2}[k]||99))k='s';pod(HK[k],0,1);if(F.left>0)F.left--;}F.sp=F.left>0?W.gap:150;}
   const v=G.pv||[0,0];if(W.ev==='both'&&F.tk%170===100)F.stamps.push({x:clamp(p.x+v[0]*20,52,WW-52),y:clamp(p.y+v[1]*20,52,WH-52),t:0});
   // 第二波：節奏跟第三波的火球一樣，一次三塊，一塊在前進方向、兩塊夾在兩邊，一塊接一塊砸
@@ -5190,7 +5192,7 @@ function hud(){
   const spd=Math.min(ENEMY_MAX_SPEED,ENEMY_BASE_SPEED+pace()*ENEMY_SPEED_SCALE)/ENEMY_BASE_SPEED,st=G.enemies.filter(e=>e.stun>0).length,all=st>0&&st===G.enemies.length;
   text('v'+VERSION,VERSION.length>6?10:12,[110,130,110],VERSION.length>6?W-8:W-34,107,VERSION.length>6?1:.5);
   if(G.map)mapGoal();else if(inZone()){const n=G.carry.length;if(G.fx)hallTask();if(G.fx&&G.fx.ev&&!G.bossOn){if(/works|fight/.test(G.fx.ev.k))text(G.fx.sv?salvGoal():'DEFEAT BOTH WORKS',S,G.fx.sv?GREEN:ORANGE,W/2,6,.5);}else text(G.bossOn?`GATE ${G.port.n}/${GATE}   +1 HP ${G.hf||0}/${HEAL_FILES}`+(n?`   CARRY ${n}`:''):`RESTORED ${G.done}/${G.quota}  TO NEXT ${G.fx||G.wave<NEED2.length?'WAVE':'BOSS'}`+(n?`   CARRY ${n}`:''),S,n?CYAN:[150,185,205],W/2,6,.5);}else if(inArea1()&&!G.bossOn&&G.wave===AREA1_WAVES){const a=G.enemies.find(e=>e instanceof Auditor);text(a?`INFECT THE AUDITOR ${a.hits}/${TOUCHES}   BACKUP IN ${Math.max(0,Math.ceil((WAVE_INTERVAL-G.waveT)/60))}s`:'AUDITOR INFECTED!',S,a?CYAN:GREEN,W/2,6,.5);}else if(inArea1()&&!G.bossOn){const n=G.nodes.filter(o=>o.on).length,l=Math.max(0,Math.ceil((WAVE_INTERVAL-G.waveT)/60));text(n===NODES?'ALL INFECTED!':`INFECT ${n}/${NODES}   ${l}s LEFT`,S,n===NODES?GREEN:l<=7?(G.tick%20<10?RED:ORANGE):CYAN,W/2,6,.5);}else if(inArea1()&&G.bosses[0]){}else text(all?'EMP ACTIVE - SLOWED!':`ANTIVIRUS SPD: ${spd.toFixed(2)}x`,S,all?CYAN:spd<2?GREEN:spd<3?YELLOW:RED,W/2,6,.5);
-  text(`THREATS: ${G.enemies.filter(e=>!e.asleep&&!e.dorm&&!e.sentry).length-(G.map?0:st)}`+(st?`  [${st} STUNNED]`:''),F,st?CYAN:RED,W-12,3,1);
+  text(`THREATS: ${G.enemies.filter(e=>(!e.asleep||(G.fx||e.ar&&e.ar.st==='on')&&downN(e))&&!e.dorm&&!e.sentry).length-(G.map?0:st)}`+(st?`  [${st} STUNNED]`:''),F,st?CYAN:RED,W-12,3,1);
   if(!G.map){const wt=`WAVE: ${G.wave}`,ww=tw(F,wt),k=inZone()?(G.bossOn?0:1-G.backT/BACKUP):G.waveT/WAVE_INTERVAL;text(wt,F,YELLOW,W-12,22,1);
   rect(GRAY_DARK,W-12-ww,42,ww,5,0,2);rect(k>.8?RED:k>.5?YELLOW:GREEN_DIM,W-12-ww,42,ww*k,5,0,2);}
   // 中央：體力、彈藥、炸彈
@@ -5248,7 +5250,7 @@ const held={id:null,k:null,x:0,y:0,sx:0,sy:0,far:false};
 // laser：雷射鍵上的手指；swipe：LOCK 模式下在右半邊空白處滑動，也能換鎖定
 const laser={id:null,x:0,y:0,sx:0,sy:0,far:false,t:0,on:false}, swipe={id:null,x:0,y:0,sx:0,sy:0,on:false};
 // 武器模式：LOCK＝準心咬住敵人，在雷射鍵上滑動換目標；AIM＝拖曳瞄準、放開射擊
-const BUILD='a28b1df2';let lockMode=store.get('weapon')!=='aim';
+const BUILD='0beb2e08';let lockMode=store.get('weapon')!=='aim';
 function setMode(lock){lockMode=lock;store.set('weapon',lock?'lock':'aim');laser.id=swipe.id=null;laser.far=false;
   if(G){G.lock=G.target=null;G.tap=false;floatText(G.p.x,G.p.y-24,lock?'LOCK MODE':'AIM MODE',lock?RED:YELLOW);}SFX.play('lock');}
 let uiPress=null,slider=null,ui=[];
