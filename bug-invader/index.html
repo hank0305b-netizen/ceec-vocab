@@ -70,7 +70,7 @@ const STORY_SUM=1.4;                    // 故事模式：王叫小怪的間隔�
 const STORY_MUL=[1.6,1.9,2.2], WALL_SLOW3=.75;
 const BOSS_MUL=[1.6,2,2.56];                  // Boss 三個階段的速度倍率：一段比一段快
 const every=n=>Math.round(n*(flow()?STORY_SUM:1)), SUM_CD=240, SUM_CD3=150, RUSH_CD3=240;   // 召喚間隔（幀）：第一二階段、第三階段小怪、第三階段六邊形
-const VERSION='8.0 TEST 0101-1427';                            // 改版時要和 version.txt 一起改
+const VERSION='8.0 TEST 0101-1524';                            // 改版時要和 version.txt 一起改
 const RUSH_SPD=5.5;                              // 六邊形衝撞速度
 const PU_CHANCE=.35, PU_SIZE=16, PU_LIFE=360, SPEED_DUR=300, MAGNET_DUR=360, MAGNET_R=120;
 const COMBO_WINDOW=240, WALL_W=20, STAMINA_MAX0=180, STAMINA_MIN=20, GRID=40;
@@ -3045,7 +3045,7 @@ function setupFrames(L){const M=G.map;M.frames=G.walls.filter(w=>w.door).map(w=>
 function drawFrames(t){const M=G.map;drawBreaches(t);drawDome(t);for(const f of M.frames||[]){const w=f.w,on=G.walls.includes(w);f.k=clamp(f.k+(on?-.09:.045),0,1);if(!onScreen(w.x+w.w/2,w.y+w.h/2,Math.max(w.w,w.h)))continue;const L=G.nodes.filter(o=>o.g===w.g);ICO.at(g,w.x,w.y,1,()=>ICO.door(g,w.w,w.h,on?L.filter(arrived).length:1,on?L.length:1,t,ease(f.k),rgb(doorC(w.g))));}curFont=0;}
 // ───────────── 小火爐：一跳一跳靠近，蹲下、開爐門、噴一口火。會撿旁邊睡著的廢料來燒，燒了更旺 ─────────────
 class Stove extends Enemy{
-  constructor(x,y,i){super(x,y,i,5,27);Object.assign(this,{one:true,st:'hop',k:Math.floor(rnd(0,24)),fa:rnd(0,TAU),cd:40,hot:0,door:0,hop:0,side:pick([-1,1]),fuel:null});}
+  constructor(x,y,i){super(x,y,i,4,27);Object.assign(this,{one:true,st:'hop',k:Math.floor(rnd(0,24)),fa:rnd(0,TAU),cd:40,hot:0,door:0,hop:0,side:pick([-1,1]),fuel:null});}
   go(s){this.st=s;this.k=0;}
   get reach(){return this.hot>0?172:128;}
   turnTo(a,v){let d=(a-this.fa+Math.PI*3)%TAU-Math.PI;this.fa+=clamp(d,-v,v);}
@@ -3168,7 +3168,7 @@ Object.assign(ZH,{'[ < > ] Select   [ ENTER ] Play   [ DEL ] Delete   [ ESC ] Ba
 const MP=()=>G.map||G.fx,polyA=(c,p,a,w=0)=>{g.save();g.globalAlpha=a;poly(c,p,w);g.restore();};
 // ───────────── 夾鉗：壓縮機的小怪。快走、撲咬抓住你；咬空會卡住；會夾睡著的廢料當盾牌 ─────────────
 class Clamp extends Enemy{
-  constructor(x,y,i){super(x,y,i,5,26);Object.assign(this,{one:true,st:'walk',k:Math.floor(rnd(0,30)),fa:rnd(0,TAU),cd:30,sc:0,op:.3,exp:0,side:pick([-1,1]),pal:null,gt:0});}
+  constructor(x,y,i){super(x,y,i,4,26);Object.assign(this,{one:true,st:'walk',k:Math.floor(rnd(0,30)),fa:rnd(0,TAU),cd:30,sc:0,op:.3,exp:0,side:pick([-1,1]),pal:null,gt:0});}
   go(s){this.st=s;this.k=0;}
   turnTo(a,v){let d=(a-this.fa+Math.PI*5)%TAU-Math.PI;this.fa+=clamp(d,-v,v);return Math.abs(d);}
   speed(s){return s>1e6?3.2:2.6;}
@@ -3907,7 +3907,7 @@ function refillShelf(L){const p=G.p,o=G.port,M=L.filter(q=>!G.walls.some(w=>!w.g
 // 以前光束每停留一格就扣一次，大隻的會被多扣，血量只好一直往上灌。現在血量＝要打中幾發
 const uno=()=>!!G&&!!(G.map||G.fx||G.room),UNO=new Map();
 // 小怪照「原本幾發死」換算血量
-const unoK=e=>{if(!UNO.size)for(const[c,k]of[[Chaser,2/3],[Flanker,.6],[Rusher,.5],[Picker,1/3],[Scrap,.6],[Cube,.5],[HotCube,.5]])UNO.set(c,k);return UNO.get(e.constructor)||1;};
+const unoK=e=>{if(!UNO.size)for(const[c,k]of[[Chaser,2/3],[Flanker,.6],[Rusher,.5],[Picker,1/3],[Scrap,.4],[Cube,.5],[HotCube,.5]])UNO.set(c,k);return UNO.get(e.constructor)||1;};
 function fitAll(){if(VM[0]&&!sceneOf()&&!(G.fin&&G.fcam))VM=[0,0];if(!uno())return;for(const e of G.enemies)if(!e.fit){e.fit=1;const k=unoK(e);if(k===1)continue;const full=e.hp>=e.max;e.max=Math.max(1,Math.round(e.max*k));e.hp=full?e.max:Math.max(.5,e.hp*k);}}
 const once=(l,e)=>{if(!uno())return true;const L=l.hs||(l.hs=[]);if(L.includes(e))return false;L.push(e);return true;};
 // 炸彈、壓板、自爆：跟著血量一起換算，幾下死跟以前一樣
